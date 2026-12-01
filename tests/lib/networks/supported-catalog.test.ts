@@ -49,6 +49,7 @@ describe('Supported network catalog', () => {
     });
     expect(getSupportedNetworkFamilySummary('tm2')).toMatch(/Gno\.land/);
     expect(getSupportedNetworkFamilySummary('tm2')).toMatch(/rpc\.gno\.land/);
+    expect(getSupportedNetworkFamilySummary('tm2')).toMatch(/MsgSend|sends GNOT/i);
     expect(getSupportedNetworkFamilyLabel('tm2')).toMatch(/Tendermint2/);
     expect(getSupportedNetworkFamilySummary('utxo')).toMatch(
       /Bitcoin and Litecoin can load balances today/

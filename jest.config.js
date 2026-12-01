@@ -19,7 +19,7 @@ export default {
     '^.+\\.js$': 'babel-jest',
   },
   transformIgnorePatterns: [
-    // Transform @noble packages which use ES modules
-    'node_modules/(?!(@noble|@scure)/)',
+    // Transform ESM packages (incl. nested uuid under @gnolang/tm2-js-client)
+    'node_modules/(?!(@noble|@scure|@gnolang|uuid)/)',
   ],
 };

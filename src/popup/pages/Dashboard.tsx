@@ -1918,18 +1918,16 @@ const Dashboard: React.FC<DashboardProps> = ({
             </Menu>
             <VStack spacing={2} align="stretch">
               <HStack spacing={2}>
-                {!isTm2Selected && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    borderColor="#3a3a3a"
-                    borderRadius="xl"
-                    flex={0.5}
-                    onClick={onSendOpen}
-                  >
-                    Send
-                  </Button>
-                )}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  borderColor="#3a3a3a"
+                  borderRadius="xl"
+                  flex={0.5}
+                  onClick={onSendOpen}
+                >
+                  Send
+                </Button>
                 {/* Swap available on BeeZee and Osmosis */}
                 {isCosmosSelected && (
                   <Button

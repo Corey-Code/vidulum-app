@@ -78,7 +78,7 @@ export function getSupportedNetworkFamilySummary(family: SupportedNetworkFamily)
     case 'svm':
       return 'Solana mainnet balances load through current public RPCs (official Solana and PublicNode). Explorer links use SolanaFM after leftover explorer.solana.com started returning a Vercel Security Checkpoint 429. Retired or key-gated hosts such as Ankr public RPC and Solana dRPC were removed.';
     case 'tm2':
-      return 'Gno.land mainnet shows g1 addresses (BIP44 coin type 118) and loads ugnot/GNOT balances via Tendermint ABCI bank/balances on rpc.gno.land. Send is not enabled yet (tm2 amino signing is separate from CosmJS). Explorer links use GnoScan.';
+      return 'Gno.land mainnet shows g1 addresses (BIP44 coin type 118), loads ugnot/GNOT balances via Tendermint ABCI bank/balances on rpc.gno.land, and sends GNOT with tm2 amino `/bank.MsgSend` (fees in ugnot). Explorer links use GnoScan.';
     default: {
       const _exhaustive: never = family;
       return _exhaustive;
