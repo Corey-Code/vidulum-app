@@ -38,6 +38,7 @@ import { isValidBitcoinAddress, resolveUtxoAddressStyle } from '@/lib/crypto/bit
 import { getBitcoinClient, createSendTransaction, btcToSats } from '@/lib/bitcoin';
 import { isValidEvmAddress } from '@/lib/crypto/evm';
 import { getEvmClient, formatEther } from '@/lib/evm/client';
+import { estimateTm2SendFee, isValidTm2Address, sendTm2Tokens } from '@/lib/tm2';
 import { NetworkType, networkRegistry } from '@/lib/networks';
 import type { SendFlow } from '@/types/flows';
 
@@ -235,9 +236,43 @@ const SendModal: React.FC<SendModalProps> = ({
     }
   }, [isEvm, isOpen, chainId, nativeSymbol]);
 
+  // Estimate tm2 (Gno.land) fee in ugnot when the modal opens
+  useEffect(() => {
+    if (!isTm2 || !isOpen) return;
+
+    let cancelled = false;
+    const loadFee = async () => {
+      setFlow({ step: 'input', busy: 'fee' });
+      try {
+        const estimate = await estimateTm2SendFee(chainId);
+        if (!cancelled) {
+          setEstimatedFee({
+            amount: estimate.amount,
+            denom: estimate.denom,
+            formatted: estimate.formatted,
+          });
+        }
+      } catch {
+        if (!cancelled && !estimatedFee) {
+          setEstimatedFee({
+            amount: '100000',
+            denom: 'ugnot',
+            formatted: '~0.1000 GNOT',
+          });
+        }
+      } finally {
+        if (!cancelled) setFlow({ step: 'input' });
+      }
+    };
+    loadFee();
+    return () => {
+      cancelled = true;
+    };
+  }, [isTm2, isOpen, chainId]);
+
   // Simulate fee when form fields change (Cosmos only)
   useEffect(() => {
-    // Skip for Bitcoin, EVM, and tm2 (Gno.land send not enabled)
+    // Skip for Bitcoin, EVM, and tm2 (tm2 uses a dedicated fee estimate above)
     if (isBitcoin || isEvm || isTm2) return;
 
     const simulateFee = async () => {
@@ -419,6 +454,9 @@ const SendModal: React.FC<SendModalProps> = ({
     if (isEvm) {
       return isValidEvmAddress(address);
     }
+    if (isTm2) {
+      return isValidTm2Address(address, addressPrefix);
+    }
     return address.startsWith(addressPrefix) && address.length >= 39;
   };
 
@@ -504,6 +542,17 @@ const SendModal: React.FC<SendModalProps> = ({
       return;
     }
 
+    if (isTm2) {
+      const feeDenom = networkRegistry.getTm2(chainId)?.feeDenom || 'ugnot';
+      const feeReserve = estimatedFee
+        ? parseInt(estimatedFee.amount) / Math.pow(10, nativeDecimals)
+        : 0.1;
+      const maxAmount =
+        selectedDenom === feeDenom ? Math.max(0, availableBalance - feeReserve) : availableBalance;
+      setAmount(maxAmount.toFixed(6));
+      return;
+    }
+
     // Cosmos: Leave some for fees if sending native token
     const feeDenom = chainConfig?.feeCurrencies[0]?.coinMinimalDenom || 'ubze';
     // Use estimated fee or default to 0.001 (1000 ubze)
@@ -556,11 +605,13 @@ const SendModal: React.FC<SendModalProps> = ({
     }
 
     // Check if user has enough for amount + fees
-    if (isBitcoin || isEvm) {
+    if (isBitcoin || isEvm || isTm2) {
       const amountValue = parseFloat(amount);
       const feeValue = estimatedFee
         ? parseInt(estimatedFee.amount) / Math.pow(10, nativeDecimals)
-        : 0.0001;
+        : isTm2
+          ? 0.1
+          : 0.0001;
       const totalNeeded = amountValue + feeValue;
 
       if (totalNeeded > availableBalance) {
@@ -707,12 +758,51 @@ const SendModal: React.FC<SendModalProps> = ({
       }
 
       if (isTm2) {
+        const { keyring, lock } = useWalletStore.getState();
+        if (!keyring) {
+          throw new Error('Wallet not initialized');
+        }
+        if (!keyring.hasMnemonic()) {
+          toast({
+            title: 'Re-authentication Required',
+            description:
+              'Please lock and unlock your wallet to enable Gno.land transaction signing.',
+            status: 'warning',
+            duration: 7000,
+          });
+          await lock();
+          onClose();
+          return;
+        }
+
+        const amountInSmallestUnit = Math.floor(
+          parseFloat(amount) * Math.pow(10, selectedToken.decimals)
+        ).toString();
+
+        const gasFee = estimatedFee
+          ? `${estimatedFee.amount}${estimatedFee.denom}`
+          : undefined;
+
+        const txHash = await sendTm2Tokens({
+          mnemonic: keyring.getMnemonic(),
+          accountIndex: selectedAccount?.accountIndex ?? 0,
+          networkId: chainId,
+          toAddress: recipient,
+          amount: amountInSmallestUnit,
+          denom: selectedDenom,
+          memo,
+          gasFee,
+        });
+
         toast({
-          title: 'Send not available',
-          description: `Gno.land sending is not enabled yet. Your g1 address can receive ${nativeSymbol}.`,
-          status: 'info',
+          title: 'Transaction sent!',
+          description: `TX: ${txHash.slice(0, 16)}...`,
+          status: 'success',
           duration: 5000,
         });
+
+        await fetchBalance(chainId, chainAddress);
+        onSuccess?.();
         onClose();
         return;
       }
@@ -761,7 +851,9 @@ const SendModal: React.FC<SendModalProps> = ({
     ? estimatedFee?.formatted || `~0.0001 ${nativeSymbol}`
     : isEvm
       ? estimatedFee?.formatted || `~0.0001 ${nativeSymbol}`
-      : estimatedFee?.formatted || `~0.001 ${feeToken?.coinDenom || 'BZE'}`;
+      : isTm2
+        ? estimatedFee?.formatted || `~0.1000 ${nativeSymbol}`
+        : estimatedFee?.formatted || `~0.001 ${feeToken?.coinDenom || 'BZE'}`;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} isCentered size="md">

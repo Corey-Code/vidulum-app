@@ -15,3 +15,21 @@ export {
   isValidTm2Address,
   deriveTm2AddressFromMnemonic,
 } from './address';
+
+export {
+  MSG_SEND_TYPE_URL,
+  encodeMsgSend,
+  decodeMsgSend,
+  decodeTxMessagesForSign,
+  msgSendToSignJson,
+  type MsgSendFields,
+} from './msg-send';
+
+export {
+  sendTm2Tokens,
+  estimateTm2SendFee,
+  TM2_DEFAULT_GAS_WANTED,
+  TM2_FALLBACK_GAS_FEE,
+  type Tm2SendParams,
+  type Tm2FeeEstimate,
+} from './send';
