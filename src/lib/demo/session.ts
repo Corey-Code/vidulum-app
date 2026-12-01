@@ -1,5 +1,5 @@
 import { networkRegistry } from '@/lib/networks';
-import { CTL_DENOM } from '@/lib/bze/denomRewards';
+import { CTL_DENOM, FMC_DENOM } from '@/lib/bze/denomRewards';
 import { VDL_DENOM } from '@/lib/swap/vdlSwapConfig';
 import type { Balance } from '@/types/wallet';
 import type { Delegation, UnbondingDelegation, Validator } from '@/lib/cosmos/staking';
@@ -59,6 +59,7 @@ function baseAmount(networkId: string, denom: string): bigint {
   if (networkId === 'beezee-1' && denom === 'ubze') return 2_500_000_000n;
   if (networkId === 'beezee-1' && denom === VDL_DENOM) return 1_800_000_000n;
   if (networkId === 'beezee-1' && denom === CTL_DENOM) return 950_000_000n;
+  if (networkId === 'beezee-1' && denom === FMC_DENOM) return 720_000_000n;
   if (denom === 'sat') return 1_500_000n;
   if (denom === 'wei') return 420_000_000_000_000_000n;
   if (denom === 'lamports') return 2_500_000_000n;
@@ -85,6 +86,7 @@ export function demoBalances(networkId: string): Balance[] {
     if (networkId === 'beezee-1') {
       rows.push({ denom: VDL_DENOM, amount: baseAmount(networkId, VDL_DENOM).toString() });
       rows.push({ denom: CTL_DENOM, amount: baseAmount(networkId, CTL_DENOM).toString() });
+      rows.push({ denom: FMC_DENOM, amount: baseAmount(networkId, FMC_DENOM).toString() });
     }
   }
 

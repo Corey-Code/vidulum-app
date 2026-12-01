@@ -85,6 +85,8 @@ function parseBeeZeeLPToken(denom: string): { symbol: string; name: string } | n
     ubze: 'BZE',
     uvdl: 'VDL',
     CTL: 'CTL',
+    fmc: 'FMC',
+    ufmc: 'FMC',
   };
 
   const symbol1 = denomToSymbol[assets[0]] || assets[0].toUpperCase();
@@ -434,6 +436,14 @@ const fallbackAssets: Record<string, RegistryAsset[]> = {
       logoUrl:
         'https://raw.githubusercontent.com/cosmos/chain-registry/master/beezee/images/ctl.png',
     },
+    {
+      symbol: 'FMC',
+      name: 'FarmCoin',
+      denom: 'factory/bze1p69yhn073fcz36dctksrf7ekdgjnuy47mel4sh/ufmc',
+      decimals: 6,
+      logoUrl:
+        'https://raw.githubusercontent.com/cosmos/chain-registry/master/beezee/images/fmc.png',
+    },
     // IBC tokens
     {
       symbol: 'USDC',
@@ -695,6 +705,7 @@ const tokenColors: Record<string, string> = {
   PHMN: '#00CED1',
   GGE: '#FFD700',
   CTL: '#32CD32',
+  FMC: '#4CAF50',
   SPICE: '#FF6347',
 };
 

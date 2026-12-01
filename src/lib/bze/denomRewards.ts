@@ -1,6 +1,7 @@
 /**
  * BeeZee DenomReward client — stake a denom to earn prizes from schedules.
  * Product paths: stake VDL→VDL (factory uvdl) and stake CTL→CTL (factory CTL).
+ * FMC is a BeeZee factory token with dashboard/Earn catalog parity (no DenomReward pool yet).
  *
  * Proto: https://github.com/bze-alphateam/bze/blob/main/proto/bze/rewards/tx.proto
  * LCD:   https://rest.getbze.com/swagger/swagger.yaml
@@ -14,6 +15,13 @@ export const BZE_REWARDS_LCD = 'https://rest.getbze.com';
 
 /** CryptoTrtl factory denom on BeeZee (CTL→CTL DenomReward pool) */
 export const CTL_DENOM = 'factory/bze1972aqfzdg29ugjln74edx0xvcg4ehvysjptk77/CTL';
+
+/**
+ * FarmCoin (FMC) factory denom on BeeZee.
+ * On-chain base is `.../ufmc` (6 decimals); display symbol is FMC.
+ * Confirmed via LCD bank denoms_metadata — no DenomReward pool as of discovery.
+ */
+export const FMC_DENOM = 'factory/bze1p69yhn073fcz36dctksrf7ekdgjnuy47mel4sh/ufmc';
 
 export type DenomRewardAssetSymbol = 'VDL' | 'CTL';
 
