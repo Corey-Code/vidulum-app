@@ -120,6 +120,7 @@ const Earn: React.FC<EarnProps> = ({ onBack }) => {
     ubze: 'BZE',
     'factory/bze13gzq40che93tgfm9kzmkpjamah5nj0j73pyhqk/uvdl': 'VDL',
     'factory/bze1972aqfzdg29ugjln74edx0xvcg4ehvysjptk77/CTL': 'CTL',
+    'factory/bze1p69yhn073fcz36dctksrf7ekdgjnuy47mel4sh/ufmc': 'FMC',
     // USDC on BZE (via IBC)
     'ibc/6490A7EAB61059BFC1CDDEB05917DD70BDF3A611654162A1A47DB930D40D8AF4': 'USDC',
     // SHERPA on BZE (via IBC)
@@ -134,6 +135,7 @@ const Earn: React.FC<EarnProps> = ({ onBack }) => {
     if (denom === 'ubze') return 'BZE';
     if (denom.includes('uvdl') || denom.includes('VDL')) return 'VDL';
     if (denom.includes('/CTL') || denom.endsWith('CTL')) return 'CTL';
+    if (denom.includes('/ufmc') || denom.includes('/FMC') || denom.endsWith('FMC')) return 'FMC';
     if (denom.includes('usdc') || denom.includes('USDC')) return 'USDC';
 
     if (denom.startsWith('ibc/')) {

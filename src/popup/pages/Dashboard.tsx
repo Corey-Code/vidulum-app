@@ -59,7 +59,7 @@ import IBCTransferModal from '../components/IBCTransferModal';
 import { useNetworkStore } from '@/store/networkStore';
 import { fetchIBCConnections, IBCChannel } from '@/lib/cosmos/ibc-connections';
 import { VDL_SWAP_TITLE } from '@/lib/swap/vdlSwapConfig';
-import { CTL_DENOM, VDL_DENOM } from '@/lib/bze/denomRewards';
+import { CTL_DENOM, FMC_DENOM, VDL_DENOM } from '@/lib/bze/denomRewards';
 
 interface DashboardProps {
   onNavigateToStaking?: () => void;
@@ -2031,7 +2031,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                     });
                   }
 
-                  // Sort assets: native first, VDL then CTL (if beezee), then by balance
+                  // Sort assets: native first, VDL → CTL → FMC (if beezee), then by balance
                   // Get native denom from chain assets (first asset is always native)
                   const nativeDenom =
                     chainAssets.length > 0
@@ -2054,12 +2054,14 @@ const Dashboard: React.FC<DashboardProps> = ({
                     if (a.denom === nativeDenom && aHasBalance) return -1;
                     if (b.denom === nativeDenom && bHasBalance) return 1;
 
-                    // VDL then CTL with balance (only for beezee)
+                    // VDL → CTL → FMC with balance (only for beezee)
                     if (selectedChainId === 'beezee-1') {
                       if (a.denom === VDL_DENOM && aHasBalance) return -1;
                       if (b.denom === VDL_DENOM && bHasBalance) return 1;
                       if (a.denom === CTL_DENOM && aHasBalance) return -1;
                       if (b.denom === CTL_DENOM && bHasBalance) return 1;
+                      if (a.denom === FMC_DENOM && aHasBalance) return -1;
+                      if (b.denom === FMC_DENOM && bHasBalance) return 1;
                     }
 
                     // Assets with balance come before zero balance

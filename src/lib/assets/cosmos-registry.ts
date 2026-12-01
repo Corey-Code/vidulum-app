@@ -9104,6 +9104,14 @@ export const COSMOS_REGISTRY_ASSETS: Record<string, RegistryAssetConfig[]> = {
       type: 'factory'
     },
     {
+      symbol: 'FMC',
+      name: 'FarmCoin',
+      denom: 'factory/bze1p69yhn073fcz36dctksrf7ekdgjnuy47mel4sh/ufmc',
+      decimals: 6,
+      logoUrl: 'https://raw.githubusercontent.com/cosmos/chain-registry/master/beezee/images/fmc.png',
+      type: 'factory'
+    },
+    {
       symbol: 'PHOTON',
       name: 'Photon',
       denom: 'ibc/82931180F0962712BFABB189083A94C77EA90E269ABFC6D310AF922B2B14E011',

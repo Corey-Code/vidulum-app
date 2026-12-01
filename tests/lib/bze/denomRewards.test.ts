@@ -7,6 +7,7 @@ import {
   DENOM_REWARD_ASSETS,
   DENOM_REWARD_MSG_TYPE_URL,
   EXTRA_GAS_FOR_DENOM_EXIT,
+  FMC_DENOM,
   VDL_DENOM,
   createClaimDenomRewardsMsg,
   createExitDenomRewardMsg,
@@ -288,6 +289,18 @@ describe('DenomReward client', () => {
           CTL_DENOM
         )
       ).toBe('777000');
+    });
+  });
+
+  describe('FMC factory denom', () => {
+    it('exports the on-chain ufmc factory denom', () => {
+      expect(FMC_DENOM).toBe('factory/bze1p69yhn073fcz36dctksrf7ekdgjnuy47mel4sh/ufmc');
+    });
+
+    it('is not a DenomReward earn asset until a pool exists', () => {
+      expect(DENOM_REWARD_ASSETS.map((a) => a.symbol)).toEqual(['VDL', 'CTL']);
+      expect(getDenomRewardAsset('FMC')).toBeUndefined();
+      expect(getDenomRewardAsset(FMC_DENOM)).toBeUndefined();
     });
   });
 });
