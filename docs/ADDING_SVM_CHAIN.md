@@ -11,7 +11,8 @@ Solana mainnet is enabled. Devnet, testnet, and Eclipse are defined but disabled
 | Feature                | Status       | Notes                                      |
 | ---------------------- | ------------ | ------------------------------------------ |
 | Address display        | Supported    | Shown on the dashboard SVM tab             |
-| Native SOL balance     | Supported    | Via JSON-RPC `getBalance`                  |
+| Native SOL balance     | Supported    | Via `chainStore` → SolanaClient `getBalance` (denom `lamports`, 9 decimals) |
+| Native SOL send        | Supported    | SendModal SVM path; fees labeled in SOL/lamports |
 | Explorer links         | Supported    | SolanaFM / Eclipse Scan                    |
 | Extra SVM mainnets     | Config-only  | Add a config entry and enable when ready   |
 
@@ -78,3 +79,6 @@ Then run the web app or extension and confirm the new SVM network loads balances
 - `src/lib/networks/svm-endpoints.ts` — public-RPC / leftover explorer denylist and filters
 - `src/lib/networks/supported-catalog.ts` — curated user-facing list
 - `src/lib/solana/client.ts` — JSON-RPC balance and account reads
+- `src/lib/solana/send.ts` — native SOL transfer + fee estimate
+- `src/store/chainStore.ts` — SVM balance fetch branch (`lamports`)
+- `src/popup/components/SendModal.tsx` — SVM send UX

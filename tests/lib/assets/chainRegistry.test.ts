@@ -112,6 +112,24 @@ describe('Chain Registry', () => {
       });
     });
 
+    describe('SVM chains (static assets)', () => {
+      it('should return SOL with lamports denom and 9 decimals', async () => {
+        const assets = await fetchChainAssets('solana-mainnet');
+
+        expect(assets.length).toBe(1);
+        expect(assets[0].symbol).toBe('SOL');
+        expect(assets[0].denom).toBe('lamports');
+        expect(assets[0].decimals).toBe(9);
+      });
+
+      it('should use lamports (plural) for all Solana clusters', async () => {
+        for (const id of ['solana-mainnet', 'solana-devnet', 'solana-testnet']) {
+          const assets = await fetchChainAssets(id);
+          expect(assets[0].denom).toBe('lamports');
+        }
+      });
+    });
+
     describe('Cosmos chains (with fetch)', () => {
       it('should return fallback assets for unknown chain mapping', async () => {
         const assets = await fetchChainAssets('unknown-cosmos-chain');
