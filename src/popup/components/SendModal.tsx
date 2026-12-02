@@ -39,6 +39,8 @@ import { getBitcoinClient, createSendTransaction, btcToSats } from '@/lib/bitcoi
 import { isValidEvmAddress } from '@/lib/crypto/evm';
 import { getEvmClient, formatEther } from '@/lib/evm/client';
 import { estimateTm2SendFee, isValidTm2Address, sendTm2Tokens } from '@/lib/tm2';
+import { estimateSolanaSendFee, sendSolTokens } from '@/lib/solana';
+import { isValidSolanaAddress } from '@/lib/crypto/solana';
 import { NetworkType, networkRegistry } from '@/lib/networks';
 import type { SendFlow } from '@/types/flows';
 
@@ -51,6 +53,7 @@ interface SendModalProps {
   networkType?: NetworkType;
   bitcoinAddress?: string;
   evmAddress?: string;
+  svmAddress?: string;
 }
 
 const SendModal: React.FC<SendModalProps> = ({
@@ -62,6 +65,7 @@ const SendModal: React.FC<SendModalProps> = ({
   networkType = 'cosmos',
   bitcoinAddress = '',
   evmAddress = '',
+  svmAddress = '',
 }) => {
   const { selectedAccount, sendTokens, getAddressForChain, utxoAddressStyle } = useWalletStore();
   const { getBalance, fetchBalance } = useChainStore();
@@ -88,6 +92,7 @@ const SendModal: React.FC<SendModalProps> = ({
   const isBitcoin = networkType === 'bitcoin';
   const isEvm = networkType === 'evm';
   const isTm2 = networkType === 'tm2';
+  const isSvm = networkType === 'svm';
   const networkConfig = networkRegistry.get(chainId);
   const addressPrefix =
     chainConfig?.bech32Config.bech32PrefixAccAddr ||
@@ -97,6 +102,7 @@ const SendModal: React.FC<SendModalProps> = ({
   // Get network-specific address placeholder
   const getAddressPlaceholder = (): string => {
     if (isEvm) return '0x...';
+    if (isSvm) return 'Base58 address (e.g. 7EqQd...)';
     if (isTm2) return `${addressPrefix}1...`;
     if (!isBitcoin) return `${addressPrefix}1...`; // Cosmos
 
@@ -132,16 +138,19 @@ const SendModal: React.FC<SendModalProps> = ({
 
   const addressPlaceholder = getAddressPlaceholder();
   const nativeSymbol =
-    networkConfig?.symbol || (isBitcoin ? 'BTC' : isEvm ? 'ETH' : isTm2 ? 'GNOT' : 'BZE');
+    networkConfig?.symbol ||
+    (isBitcoin ? 'BTC' : isEvm ? 'ETH' : isSvm ? 'SOL' : isTm2 ? 'GNOT' : 'BZE');
   const nativeDecimals =
-    networkConfig?.decimals || (isBitcoin ? 8 : isEvm ? 18 : 6);
+    networkConfig?.decimals || (isBitcoin ? 8 : isEvm ? 18 : isSvm ? 9 : 6);
 
   // Get the correct address for this chain
   const chainAddress = isBitcoin
     ? bitcoinAddress
     : isEvm
       ? evmAddress
-      : getAddressForChain(addressPrefix) || '';
+      : isSvm
+        ? svmAddress
+        : getAddressForChain(addressPrefix) || '';
 
   // Get current balance for this chain
   const balance = chainAddress ? getBalance(chainId, chainAddress) : undefined;
@@ -270,10 +279,21 @@ const SendModal: React.FC<SendModalProps> = ({
     };
   }, [isTm2, isOpen, chainId]);
 
+  // Estimate Solana transfer fee (signature fee in SOL/lamports)
+  useEffect(() => {
+    if (!isSvm || !isOpen) return;
+    const estimate = estimateSolanaSendFee(chainId);
+    setEstimatedFee({
+      amount: estimate.amount,
+      denom: estimate.denom,
+      formatted: estimate.formatted,
+    });
+  }, [isSvm, isOpen, chainId]);
+
   // Simulate fee when form fields change (Cosmos only)
   useEffect(() => {
-    // Skip for Bitcoin, EVM, and tm2 (tm2 uses a dedicated fee estimate above)
-    if (isBitcoin || isEvm || isTm2) return;
+    // Skip for Bitcoin, EVM, tm2, and SVM (dedicated fee estimates above)
+    if (isBitcoin || isEvm || isTm2 || isSvm) return;
 
     const simulateFee = async () => {
       if (!chainConfig?.rest || !chainAddress || !recipient || !amount || !selectedDenom) {
@@ -342,6 +362,7 @@ const SendModal: React.FC<SendModalProps> = ({
     isBitcoin,
     isEvm,
     isTm2,
+    isSvm,
     chainConfig?.rest,
     chainAddress,
     recipient,
@@ -400,6 +421,13 @@ const SendModal: React.FC<SendModalProps> = ({
       const nativeBalance = balance?.find((b) => b.denom === nativeDenom);
       return [{ denom: nativeDenom, amount: nativeBalance?.amount || '0' }];
     }
+    if (isSvm) {
+      const nativeDenom = registryAssets.length > 0 ? registryAssets[0].denom : 'lamports';
+      const nativeBalance = balance?.find(
+        (b) => b.denom === nativeDenom || b.denom === 'lamports'
+      );
+      return [{ denom: nativeDenom, amount: nativeBalance?.amount || '0' }];
+    }
     // Cosmos: filter to tokens with balance > 0
     return balance?.filter((b) => parseInt(b.amount) > 0) || [];
   })();
@@ -429,11 +457,16 @@ const SendModal: React.FC<SendModalProps> = ({
     setIsSweepAll(false);
   }, [chainId]);
 
-  // Auto-select native token for Bitcoin/EVM, or first token with balance for Cosmos
+  // Auto-select native token for Bitcoin/EVM/SVM/tm2, or first token with balance for Cosmos
   useEffect(() => {
-    if (!selectedDenom || selectedDenom === 'sat' || selectedDenom === 'wei') {
-      if (isBitcoin || isEvm || isTm2) {
-        // Use first registry asset denom for UTXO/EVM/tm2 chains
+    if (
+      !selectedDenom ||
+      selectedDenom === 'sat' ||
+      selectedDenom === 'wei' ||
+      selectedDenom === 'lamports'
+    ) {
+      if (isBitcoin || isEvm || isTm2 || isSvm) {
+        // Use first registry asset denom for UTXO/EVM/tm2/SVM chains
         if (registryAssets.length > 0) {
           setSelectedDenom(registryAssets[0].denom);
         } else if (tokensWithBalance.length > 0) {
@@ -443,7 +476,7 @@ const SendModal: React.FC<SendModalProps> = ({
         setSelectedDenom(tokensWithBalance[0].denom);
       }
     }
-  }, [tokensWithBalance, selectedDenom, isBitcoin, isEvm, isTm2, registryAssets]);
+  }, [tokensWithBalance, selectedDenom, isBitcoin, isEvm, isTm2, isSvm, registryAssets]);
 
   const validateAddress = (address: string): boolean => {
     if (isDemoSession() && address.trim().length > 0) return true;
@@ -453,6 +486,9 @@ const SendModal: React.FC<SendModalProps> = ({
     }
     if (isEvm) {
       return isValidEvmAddress(address);
+    }
+    if (isSvm) {
+      return isValidSolanaAddress(address);
     }
     if (isTm2) {
       return isValidTm2Address(address, addressPrefix);
@@ -553,6 +589,15 @@ const SendModal: React.FC<SendModalProps> = ({
       return;
     }
 
+    if (isSvm) {
+      const feeReserve = estimatedFee
+        ? parseInt(estimatedFee.amount) / Math.pow(10, nativeDecimals)
+        : 0.000005;
+      const maxAmount = Math.max(0, availableBalance - feeReserve);
+      setAmount(maxAmount.toFixed(9));
+      return;
+    }
+
     // Cosmos: Leave some for fees if sending native token
     const feeDenom = chainConfig?.feeCurrencies[0]?.coinMinimalDenom || 'ubze';
     // Use estimated fee or default to 0.001 (1000 ubze)
@@ -588,7 +633,9 @@ const SendModal: React.FC<SendModalProps> = ({
           ? 'Enter a valid Bitcoin address'
           : isEvm
             ? 'Enter a valid Ethereum address (0x...)'
-            : `Address must start with "${addressPrefix}"`,
+            : isSvm
+              ? 'Enter a valid Solana base58 address'
+              : `Address must start with "${addressPrefix}"`,
         status: 'error',
         duration: 3000,
       });
@@ -605,19 +652,22 @@ const SendModal: React.FC<SendModalProps> = ({
     }
 
     // Check if user has enough for amount + fees
-    if (isBitcoin || isEvm || isTm2) {
+    if (isBitcoin || isEvm || isTm2 || isSvm) {
       const amountValue = parseFloat(amount);
       const feeValue = estimatedFee
         ? parseInt(estimatedFee.amount) / Math.pow(10, nativeDecimals)
         : isTm2
           ? 0.1
-          : 0.0001;
+          : isSvm
+            ? 0.000005
+            : 0.0001;
       const totalNeeded = amountValue + feeValue;
+      const precision = isSvm ? 9 : 8;
 
       if (totalNeeded > availableBalance) {
         toast({
           title: 'Insufficient balance',
-          description: `Need ${totalNeeded.toFixed(8)} ${nativeSymbol} (amount + fee), but only have ${availableBalance.toFixed(8)} ${nativeSymbol}`,
+          description: `Need ${totalNeeded.toFixed(precision)} ${nativeSymbol} (amount + fee), but only have ${availableBalance.toFixed(precision)} ${nativeSymbol}`,
           status: 'error',
           duration: 5000,
         });
@@ -807,6 +857,58 @@ const SendModal: React.FC<SendModalProps> = ({
         return;
       }
 
+      if (isSvm) {
+        const { keyring, lock } = useWalletStore.getState();
+        if (!keyring) {
+          throw new Error('Wallet not initialized');
+        }
+        if (!keyring.hasMnemonic()) {
+          toast({
+            title: 'Re-authentication Required',
+            description:
+              'Please lock and unlock your wallet to enable Solana transaction signing.',
+            status: 'warning',
+            duration: 7000,
+          });
+          await lock();
+          onClose();
+          return;
+        }
+
+        const privateKey = await keyring.getSvmPrivateKey(
+          chainId,
+          selectedAccount?.accountIndex ?? 0
+        );
+        if (!privateKey || privateKey.length === 0) {
+          throw new Error(
+            'Failed to derive Solana keys. Please try unlocking your wallet again.'
+          );
+        }
+
+        const amountInLamports = Math.floor(
+          parseFloat(amount) * Math.pow(10, selectedToken.decimals)
+        ).toString();
+
+        const txHash = await sendSolTokens({
+          privateKey,
+          networkId: chainId,
+          toAddress: recipient,
+          lamports: amountInLamports,
+        });
+
+        toast({
+          title: 'Transaction sent!',
+          description: `TX: ${txHash.slice(0, 16)}...`,
+          status: 'success',
+          duration: 5000,
+        });
+
+        await fetchBalance(chainId, chainAddress);
+        onSuccess?.();
+        onClose();
+        return;
+      }
+
       // Convert amount to smallest unit
       const amountInSmallestUnit = Math.floor(
         parseFloat(amount) * Math.pow(10, selectedToken.decimals)
@@ -851,9 +953,11 @@ const SendModal: React.FC<SendModalProps> = ({
     ? estimatedFee?.formatted || `~0.0001 ${nativeSymbol}`
     : isEvm
       ? estimatedFee?.formatted || `~0.0001 ${nativeSymbol}`
-      : isTm2
-        ? estimatedFee?.formatted || `~0.1000 ${nativeSymbol}`
-        : estimatedFee?.formatted || `~0.001 ${feeToken?.coinDenom || 'BZE'}`;
+      : isSvm
+        ? estimatedFee?.formatted || `~0.000005 ${nativeSymbol} (5000 lamports)`
+        : isTm2
+          ? estimatedFee?.formatted || `~0.1000 ${nativeSymbol}`
+          : estimatedFee?.formatted || `~0.001 ${feeToken?.coinDenom || 'BZE'}`;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} isCentered size="md">
@@ -876,6 +980,11 @@ const SendModal: React.FC<SendModalProps> = ({
             )}
             {isEvm && (
               <Badge colorScheme="blue" fontSize="xs">
+                {nativeSymbol}
+              </Badge>
+            )}
+            {isSvm && (
+              <Badge colorScheme="purple" fontSize="xs">
                 {nativeSymbol}
               </Badge>
             )}
@@ -977,9 +1086,20 @@ const SendModal: React.FC<SendModalProps> = ({
                   _placeholder={{ color: 'gray.600' }}
                   _focus={{
                     ring: 2,
-                    ringColor: isBitcoin ? 'orange.400' : isEvm ? 'blue.400' : 'cyan.400',
+                    ringColor: isBitcoin
+                      ? 'orange.400'
+                      : isEvm
+                        ? 'blue.400'
+                        : isSvm
+                          ? 'purple.400'
+                          : 'cyan.400',
                   }}
                 />
+                {isSvm && (
+                  <FormHelperText fontSize="xs" color="gray.600">
+                    Solana addresses are base58-encoded public keys
+                  </FormHelperText>
+                )}
               </FormControl>
 
               {/* Amount */}
@@ -997,20 +1117,23 @@ const SendModal: React.FC<SendModalProps> = ({
                       // Clear sweep mode if user manually edits amount
                       if (isSweepAll) setIsSweepAll(false);
                     }}
-                    step="0.000001"
+                    step={isSvm ? '0.000000001' : '0.000001'}
                     bg="#141414"
                     border="none"
                     borderRadius="xl"
                     _placeholder={{ color: 'gray.600' }}
-                    _focus={{ ring: 2, ringColor: 'cyan.400' }}
+                    _focus={{
+                      ring: 2,
+                      ringColor: isSvm ? 'purple.400' : 'cyan.400',
+                    }}
                   />
                   <InputRightElement width="auto" pr={2}>
                     <HStack spacing={1}>
                       <Button
                         size="xs"
                         variant="ghost"
-                        color="cyan.400"
-                        _hover={{ color: 'cyan.300' }}
+                        color={isSvm ? 'purple.400' : 'cyan.400'}
+                        _hover={{ color: isSvm ? 'purple.300' : 'cyan.300' }}
                         onClick={handleMaxAmount}
                       >
                         MAX
@@ -1023,8 +1146,8 @@ const SendModal: React.FC<SendModalProps> = ({
                 </InputGroup>
               </FormControl>
 
-              {/* Memo (optional) - Cosmos only */}
-              {!isBitcoin && !isEvm && (
+              {/* Memo (optional) - Cosmos / tm2 only */}
+              {!isBitcoin && !isEvm && !isSvm && (
                 <FormControl>
                   <FormLabel fontSize="sm" color="gray.400">
                     Memo (optional)
@@ -1091,7 +1214,15 @@ const SendModal: React.FC<SendModalProps> = ({
                     <Text
                       fontSize="lg"
                       fontWeight="bold"
-                      color={isBitcoin ? 'orange.400' : isEvm ? 'blue.400' : 'cyan.400'}
+                      color={
+                        isBitcoin
+                          ? 'orange.400'
+                          : isEvm
+                            ? 'blue.400'
+                            : isSvm
+                              ? 'purple.400'
+                              : 'cyan.400'
+                      }
                     >
                       {amount} {selectedToken.symbol}
                     </Text>
@@ -1137,9 +1268,25 @@ const SendModal: React.FC<SendModalProps> = ({
                 Cancel
               </Button>
               <Button
-                bg={isBitcoin ? 'orange.500' : isEvm ? 'blue.500' : 'cyan.500'}
+                bg={
+                  isBitcoin
+                    ? 'orange.500'
+                    : isEvm
+                      ? 'blue.500'
+                      : isSvm
+                        ? 'purple.500'
+                        : 'cyan.500'
+                }
                 color="white"
-                _hover={{ bg: isBitcoin ? 'orange.600' : isEvm ? 'blue.600' : 'cyan.600' }}
+                _hover={{
+                  bg: isBitcoin
+                    ? 'orange.600'
+                    : isEvm
+                      ? 'blue.600'
+                      : isSvm
+                        ? 'purple.600'
+                        : 'cyan.600',
+                }}
                 flex={1}
                 borderRadius="xl"
                 onClick={handleContinue}
@@ -1160,16 +1307,32 @@ const SendModal: React.FC<SendModalProps> = ({
                 Back
               </Button>
               <Button
-                bg={isBitcoin ? 'orange.500' : isEvm ? 'blue.500' : 'cyan.500'}
+                bg={
+                  isBitcoin
+                    ? 'orange.500'
+                    : isEvm
+                      ? 'blue.500'
+                      : isSvm
+                        ? 'purple.500'
+                        : 'cyan.500'
+                }
                 color="white"
-                _hover={{ bg: isBitcoin ? 'orange.600' : isEvm ? 'blue.600' : 'cyan.600' }}
+                _hover={{
+                  bg: isBitcoin
+                    ? 'orange.600'
+                    : isEvm
+                      ? 'blue.600'
+                      : isSvm
+                        ? 'purple.600'
+                        : 'cyan.600',
+                }}
                 flex={1}
                 borderRadius="xl"
                 onClick={handleSend}
                 isLoading={loading}
                 loadingText="Sending..."
               >
-                {isBitcoin || isEvm ? `Send ${nativeSymbol}` : 'Confirm & Send'}
+                {isBitcoin || isEvm || isSvm ? `Send ${nativeSymbol}` : 'Confirm & Send'}
               </Button>
             </HStack>
           )}

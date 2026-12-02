@@ -352,13 +352,13 @@ const evmAssets: Record<string, RegistryAsset[]> = {
   ],
 };
 
-// SVM (Solana) assets
+// SVM (Solana) assets — denom is plural `lamports` (matches Solana RPC / web3)
 const svmAssets: Record<string, RegistryAsset[]> = {
   'solana-mainnet': [
     {
       symbol: 'SOL',
       name: 'Solana',
-      denom: 'lamport',
+      denom: 'lamports',
       decimals: 9,
       coingeckoId: 'solana',
     },
@@ -367,7 +367,7 @@ const svmAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'SOL',
       name: 'Solana (Devnet)',
-      denom: 'lamport',
+      denom: 'lamports',
       decimals: 9,
     },
   ],
@@ -375,7 +375,7 @@ const svmAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'SOL',
       name: 'Solana (Testnet)',
-      denom: 'lamport',
+      denom: 'lamports',
       decimals: 9,
     },
   ],
@@ -383,7 +383,7 @@ const svmAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'ETH',
       name: 'Ethereum',
-      denom: 'lamport',
+      denom: 'lamports',
       decimals: 9,
       coingeckoId: 'ethereum',
     },

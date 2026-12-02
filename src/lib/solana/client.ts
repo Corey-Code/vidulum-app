@@ -7,6 +7,7 @@
  * - Account info queries
  */
 
+import { networkRegistry } from '../networks';
 import type { SvmNetworkConfig } from '../networks/types';
 
 export interface SolanaBalance {
@@ -275,4 +276,53 @@ export class SolanaClient {
  */
 export function createSolanaClient(network: SvmNetworkConfig): SolanaClient {
   return new SolanaClient(network);
+}
+
+const solanaClients: Map<string, SolanaClient> = new Map();
+
+/**
+ * Get or create a Solana client for a network id (singleton per network).
+ */
+export function getSolanaClient(networkId: string): SolanaClient {
+  let client = solanaClients.get(networkId);
+  if (!client) {
+    const network = networkRegistry.getSvm(networkId);
+    if (!network) {
+      throw new Error(`SVM network ${networkId} not found`);
+    }
+    client = new SolanaClient(network);
+    solanaClients.set(networkId, client);
+  }
+  return client;
+}
+
+/** 1 SOL = 1e9 lamports */
+export const LAMPORTS_PER_SOL = 1_000_000_000n;
+
+/**
+ * Format lamports to a SOL display string.
+ */
+export function formatSol(lamports: bigint, decimals: number = 9): string {
+  const divisor = 10n ** BigInt(decimals);
+  const integerPart = lamports / divisor;
+  const fractionalPart = lamports % divisor;
+  const fractionalStr = fractionalPart.toString().padStart(decimals, '0');
+  let trimmedFractional = fractionalStr.replace(/0+$/, '');
+  if (trimmedFractional.length < 6) {
+    trimmedFractional = fractionalStr.slice(0, 6);
+  }
+  return `${integerPart}.${trimmedFractional || '0'}`;
+}
+
+/**
+ * Parse a SOL amount string to lamports.
+ */
+export function parseSol(sol: string, decimals: number = 9): bigint {
+  const trimmed = sol.trim();
+  if (!trimmed || Number.isNaN(Number(trimmed))) {
+    throw new Error('Invalid SOL amount');
+  }
+  const [whole, frac = ''] = trimmed.split('.');
+  const fracPadded = (frac + '0'.repeat(decimals)).slice(0, decimals);
+  return BigInt(whole || '0') * 10n ** BigInt(decimals) + BigInt(fracPadded || '0');
 }

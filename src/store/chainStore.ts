@@ -6,6 +6,7 @@ import { getChainWebSocket, disconnectAllWebSockets } from '@/lib/cosmos/websock
 import { getBitcoinClient } from '@/lib/bitcoin/client';
 import { getEvmClient } from '@/lib/evm/client';
 import { getTm2Client } from '@/lib/tm2';
+import { getSolanaClient } from '@/lib/solana';
 import { networkRegistry } from '@/lib/networks';
 import { demoBalances, isDemoSession } from '@/lib/demo/session';
 
@@ -133,6 +134,21 @@ export const useChainStore = create<ChainState>((set, get) => ({
             : [{ denom: feeDenom, amount: '0' }];
       } catch (error) {
         console.error(`Failed to fetch tm2 balance:`, error);
+        balances = [];
+      }
+    } else if (networkType === 'svm') {
+      try {
+        setLoadingStatus({ isLoading: true, message: 'Fetching Solana balance...' });
+        const client = getSolanaClient(networkId);
+        const { lamports } = await client.getBalance(address);
+        balances = [
+          {
+            denom: 'lamports',
+            amount: lamports.toString(),
+          },
+        ];
+      } catch (error) {
+        console.error(`Failed to fetch Solana balance:`, error);
         balances = [];
       }
     } else {

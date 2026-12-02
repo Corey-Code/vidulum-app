@@ -2306,6 +2306,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         networkType={selectedNetworkType}
         bitcoinAddress={bitcoinAddress}
         evmAddress={evmAddress}
+        svmAddress={svmAddress}
       />
 
       {/* Swap Modal */}
