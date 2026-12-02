@@ -144,7 +144,8 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'ZEC',
       name: 'Zcash',
-      denom: 'zatoshi', // Zatoshis (1 ZEC = 100,000,000 zatoshis)
+      // Balance key must match demo/chainStore (`sat`); not a display ticker.
+      denom: 'sat',
       decimals: 8,
       coingeckoId: 'zcash',
     },
@@ -153,7 +154,7 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'FLUX',
       name: 'Flux',
-      denom: 'flux', // Base unit
+      denom: 'sat',
       decimals: 8,
       coingeckoId: 'zelcash',
     },
@@ -162,7 +163,7 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'RVN',
       name: 'Ravencoin',
-      denom: 'rvn', // Base unit
+      denom: 'sat',
       decimals: 8,
       coingeckoId: 'ravencoin',
     },
@@ -171,7 +172,7 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'LTC',
       name: 'Litecoin',
-      denom: 'litoshi', // Litoshis (1 LTC = 100,000,000 litoshis)
+      denom: 'sat',
       decimals: 8,
       coingeckoId: 'litecoin',
     },
@@ -180,7 +181,7 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'BTCZ',
       name: 'BitcoinZ',
-      denom: 'satoshi', // Satoshis (1 BTCZ = 100,000,000 satoshis)
+      denom: 'sat',
       decimals: 8,
       coingeckoId: 'bitcoinz',
     },
@@ -189,7 +190,7 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'DOGE',
       name: 'Dogecoin',
-      denom: 'koinu', // 1 DOGE = 100,000,000 koinu (smallest unit)
+      denom: 'sat',
       decimals: 8,
       coingeckoId: 'dogecoin',
     },
@@ -198,7 +199,7 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'RITO',
       name: 'Ritocoin',
-      denom: 'satoshi', // 1 RITO = 100,000,000 satoshis
+      denom: 'sat',
       decimals: 8,
       coingeckoId: 'ritocoin',
     },
@@ -207,7 +208,7 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'NOSO',
       name: 'NOSO',
-      denom: 'duff', // Dash uses duffs (1 DASH = 100,000,000 duffs)
+      denom: 'sat',
       decimals: 8,
       coingeckoId: 'noso',
     },

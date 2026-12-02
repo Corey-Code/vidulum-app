@@ -142,7 +142,8 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
     {
       symbol: 'NEW',
       name: 'New Coin',
-      denom: 'newatoshi', // Base unit name (smallest denomination)
+      // Balance key must be `sat` (matches demo/chainStore). Display ticker is `symbol`.
+      denom: 'sat',
       decimals: 8,
       coingeckoId: 'newcoin', // For price data
     },
