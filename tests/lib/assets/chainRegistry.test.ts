@@ -35,6 +35,7 @@ describe('Chain Registry', () => {
 
         expect(assets.length).toBe(1);
         expect(assets[0].symbol).toBe('LTC');
+        expect(assets[0].denom).toBe('sat');
         expect(assets[0].decimals).toBe(8);
       });
 
@@ -43,6 +44,7 @@ describe('Chain Registry', () => {
 
         expect(assets.length).toBe(1);
         expect(assets[0].symbol).toBe('ZEC');
+        expect(assets[0].denom).toBe('sat');
       });
 
       it('should return assets for Dogecoin', async () => {
@@ -50,6 +52,7 @@ describe('Chain Registry', () => {
 
         expect(assets.length).toBe(1);
         expect(assets[0].symbol).toBe('DOGE');
+        expect(assets[0].denom).toBe('sat');
       });
 
       it('should return assets for Ravencoin', async () => {
@@ -57,6 +60,7 @@ describe('Chain Registry', () => {
 
         expect(assets.length).toBe(1);
         expect(assets[0].symbol).toBe('RVN');
+        expect(assets[0].denom).toBe('sat');
       });
 
       it('should return assets for Ritocoin', async () => {
@@ -64,6 +68,7 @@ describe('Chain Registry', () => {
 
         expect(assets.length).toBe(1);
         expect(assets[0].symbol).toBe('RITO');
+        expect(assets[0].denom).toBe('sat');
       });
 
       it('should return assets for NOSO', async () => {
@@ -71,6 +76,7 @@ describe('Chain Registry', () => {
 
         expect(assets.length).toBe(1);
         expect(assets[0].symbol).toBe('NOSO');
+        expect(assets[0].denom).toBe('sat');
       });
 
       it('should return assets for Flux', async () => {
@@ -78,6 +84,7 @@ describe('Chain Registry', () => {
 
         expect(assets.length).toBe(1);
         expect(assets[0].symbol).toBe('FLUX');
+        expect(assets[0].denom).toBe('sat');
       });
 
       it('should return assets for BitcoinZ', async () => {
@@ -85,6 +92,27 @@ describe('Chain Registry', () => {
 
         expect(assets.length).toBe(1);
         expect(assets[0].symbol).toBe('BTCZ');
+        expect(assets[0].denom).toBe('sat');
+        expect(assets[0].decimals).toBe(8);
+      });
+
+      it('should use sat denom for every UTXO bitcoinAssets entry', async () => {
+        const ids = [
+          'bitcoin-mainnet',
+          'bitcoin-testnet',
+          'bitcoinz-mainnet',
+          'ritocoin-mainnet',
+          'litecoin-mainnet',
+          'dogecoin-mainnet',
+          'zcash-mainnet',
+          'flux-mainnet',
+          'ravencoin-mainnet',
+          'noso-mainnet',
+        ];
+        for (const id of ids) {
+          const assets = await fetchChainAssets(id);
+          expect(assets[0].denom).toBe('sat');
+        }
       });
     });
 
