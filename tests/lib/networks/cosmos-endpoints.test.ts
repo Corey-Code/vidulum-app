@@ -72,6 +72,7 @@ describe('Cosmos endpoint freshness', () => {
       'osmosis-1',
       'atomone-1',
       'cosmoshub-4',
+      'injective-1',
     ]);
 
     ADVERTISED_COSMOS_IDS.forEach((id) => {

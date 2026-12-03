@@ -265,7 +265,8 @@ export async function deriveEvmKeyPair(
 ): Promise<EvmKeyPair> {
   const seed = await bip39.mnemonicToSeed(mnemonic);
   const path = getEvmDerivationPath(accountIndex, addressIndex);
-  return deriveEvmKeyPairFromSeed(seed, path);
+  // bip39 may return a Buffer; noble hashes require a true Uint8Array.
+  return deriveEvmKeyPairFromSeed(new Uint8Array(seed), path);
 }
 
 /**

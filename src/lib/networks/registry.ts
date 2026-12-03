@@ -214,7 +214,14 @@ export function getUINetworks(): Array<{
   prefix?: string; // For Cosmos / tm2 bech32 chains
 }> {
   // Priority networks that should appear first (in order)
-  const priorityNetworks = ['beezee-1', 'atomone-1', 'cosmoshub-4', 'osmosis-1', 'gnoland-1'];
+  const priorityNetworks = [
+    'beezee-1',
+    'atomone-1',
+    'cosmoshub-4',
+    'osmosis-1',
+    'injective-1',
+    'gnoland-1',
+  ];
 
   const networks = networkRegistry.getAll().map((network) => ({
     id: network.id,

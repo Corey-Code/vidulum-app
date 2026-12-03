@@ -18,13 +18,14 @@ export interface SupportedNetworkEntry {
   family: SupportedNetworkFamily;
 }
 
-export const SUPPORTED_NETWORK_CATALOG_REVIEWED_AT = '2026-09-21';
+export const SUPPORTED_NETWORK_CATALOG_REVIEWED_AT = '2026-12-03';
 
 export const SUPPORTED_NETWORK_CATALOG: readonly SupportedNetworkEntry[] = [
   { id: 'beezee-1', name: 'BeeZee', symbol: 'BZE', family: 'cosmos' },
   { id: 'osmosis-1', name: 'Osmosis', symbol: 'OSMO', family: 'cosmos' },
   { id: 'atomone-1', name: 'AtomOne', symbol: 'ATONE', family: 'cosmos' },
   { id: 'cosmoshub-4', name: 'Cosmos Hub', symbol: 'ATOM', family: 'cosmos' },
+  { id: 'injective-1', name: 'Injective', symbol: 'INJ', family: 'cosmos' },
 
   { id: 'bitcoin-mainnet', name: 'Bitcoin', symbol: 'BTC', family: 'utxo' },
   { id: 'litecoin-mainnet', name: 'Litecoin', symbol: 'LTC', family: 'utxo' },
@@ -70,7 +71,7 @@ export function getSupportedNetworkFamilyLabel(family: SupportedNetworkFamily): 
 export function getSupportedNetworkFamilySummary(family: SupportedNetworkFamily): string {
   switch (family) {
     case 'cosmos':
-      return 'Staking, IBC transfers, and Cosmos assets load through current public RPC and LCD hosts. Retired leftover official uquad Injective and dYdX hops (injective.rpc.uquad.org 401 without an API key; dydx.rpc.uquad.org 502) were removed. Earlier leftover Juno Lavender.Five hops, leftover Celestia lunaroasis LCD, leftover dYdX Polkachu dao hosts, leftover Injective Polkachu hops (timeout), leftover Kujira and Stargaze hops, Autostake 404 hops, Evmos, official Neutron, ezstaking.dev, itastakers.com, and setten.io hops stay denylisted. Explorer links use current hosts (Mintscan, ATOMScan, BeeZee Explorer); retired leftover explorers such as ezstaking.app, finder.kujira.app, and explorers.guru were removed.';
+      return 'Staking, IBC transfers, and Cosmos assets load through current public RPC and LCD hosts. Advertised Injective (injective-1) uses ethsecp256k1 / coin type 60 addresses (inj1…) with 18-decimal INJ; its EVM surface (chain id 1776) shares the same state and is not listed separately to avoid double-counting. Retired leftover official uquad Injective and dYdX hops (injective.rpc.uquad.org 401 without an API key; dydx.rpc.uquad.org 502) were removed. Earlier leftover Juno Lavender.Five hops, leftover Celestia lunaroasis LCD, leftover dYdX Polkachu dao hosts, leftover Injective Polkachu hops (timeout), leftover Kujira and Stargaze hops, Autostake 404 hops, Evmos, official Neutron, ezstaking.dev, itastakers.com, and setten.io hops stay denylisted. Explorer links use current hosts (Mintscan, ATOMScan, BeeZee Explorer); retired leftover explorers such as ezstaking.app, finder.kujira.app, and explorers.guru were removed.';
     case 'utxo':
       return 'Bitcoin and Litecoin can load balances today. Other Bitcoin-like networks still show your address. Explorer links use current hosts (CipherScan, Ravencoin Explorer, OKLink, Flux Blockbook); retired sites such as dogechain.info, explorer.runonflux.io, and explorer.nosocoin.com were removed.';
     case 'evm':
