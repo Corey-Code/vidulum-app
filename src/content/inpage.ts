@@ -12,10 +12,12 @@
 // Feature Flags (read from config element injected by content script)
 // ============================================================================
 function readConfig(): {
-  enableKeplrInjection: boolean;
-  enableMetamaskInjection: boolean;
-  enablePhantomInjection: boolean;
-  enableCoinbaseInjection: boolean;
+  providers?: {
+    cosmos?: boolean;
+    evm?: boolean;
+    solana?: boolean;
+    coinbase?: boolean;
+  };
   features?: {
     VIDULUM_INJECTION?: boolean;
     WALLET_CONNECT?: boolean;
@@ -33,10 +35,12 @@ function readConfig(): {
     // Config parsing failed, use defaults
   }
   return {
-    enableKeplrInjection: false,
-    enableMetamaskInjection: false,
-    enablePhantomInjection: false,
-    enableCoinbaseInjection: false,
+    providers: {
+      cosmos: false,
+      evm: false,
+      solana: false,
+      coinbase: false,
+    },
     features: {
       VIDULUM_INJECTION: true,
       WALLET_CONNECT: false,
@@ -50,17 +54,17 @@ function readConfig(): {
 const CONFIG = readConfig();
 
 const FEATURES = {
-  // User-configurable: Enable window.keplr injection (Keplr replacement mode)
-  KEPLR_INJECTION: CONFIG.enableKeplrInjection,
+  // User-configurable: Vidulum Cosmos provider compatibility surface
+  COSMOS_PROVIDER: CONFIG.providers?.cosmos ?? false,
 
-  // User-configurable: Enable window.ethereum injection (Metamask replacement mode)
-  METAMASK_INJECTION: CONFIG.enableMetamaskInjection,
+  // User-configurable: Vidulum EVM EIP-1193 compatibility surface
+  EVM_PROVIDER: CONFIG.providers?.evm ?? false,
 
-  // User-configurable: Enable window.solana injection (Phantom replacement mode)
-  PHANTOM_INJECTION: CONFIG.enablePhantomInjection,
+  // User-configurable: Vidulum Solana provider compatibility surface
+  SOLANA_PROVIDER: CONFIG.providers?.solana ?? false,
 
-  // User-configurable: Enable Coinbase Wallet injection
-  COINBASE_INJECTION: CONFIG.enableCoinbaseInjection,
+  // User-configurable: Vidulum Coinbase-compatible EVM surface
+  COINBASE_PROVIDER: CONFIG.providers?.coinbase ?? false,
 
   // User-configurable: Inject window.vidulum for apps that specifically support Vidulum
   VIDULUM_INJECTION: CONFIG.features?.VIDULUM_INJECTION ?? true,
@@ -239,17 +243,17 @@ const keplr = {
       name: string;
       algo: string;
       pubKey: number[];
-      address: string;
+      address: number[];
       bech32Address: string;
       isNanoLedger: boolean;
       isKeystone: boolean;
     };
 
-    // Convert pubKey array back to Uint8Array
+    // Convert serialized byte arrays back to Uint8Array.
     return {
       ...result,
       pubKey: new Uint8Array(result.pubKey),
-      address: new Uint8Array([]), // Keplr returns empty for non-Ledger
+      address: new Uint8Array(result.address),
     };
   },
 
@@ -440,9 +444,9 @@ const keplr = {
 // Expose to window
 // ============================================================================
 
-// Conditionally expose as window.keplr for Keplr compatibility
-// Disabled by default to avoid conflicts with actual Keplr extension
-if (FEATURES.KEPLR_INJECTION) {
+// Conditionally expose Vidulum's Cosmos compatibility layer through Keplr globals.
+// Disabled by default to avoid conflicts with another installed Cosmos wallet.
+if (FEATURES.COSMOS_PROVIDER) {
   Object.defineProperty(window, 'keplr', {
     value: keplr,
     writable: false,
@@ -488,7 +492,7 @@ if (FEATURES.VIDULUM_INJECTION) {
 // Metamask-compatible EIP-1193 Provider
 // ============================================================================
 
-if (FEATURES.METAMASK_INJECTION) {
+if (FEATURES.EVM_PROVIDER) {
   // EIP-1193 Provider
   class EthereumProvider {
     readonly isMetaMask = true;
@@ -694,7 +698,7 @@ if (FEATURES.METAMASK_INJECTION) {
 // Phantom-compatible Solana Provider
 // ============================================================================
 
-if (FEATURES.PHANTOM_INJECTION) {
+if (FEATURES.SOLANA_PROVIDER) {
   // Solana Provider
   class SolanaProvider {
     readonly isPhantom = true;
@@ -871,7 +875,7 @@ if (FEATURES.PHANTOM_INJECTION) {
 // Coinbase Wallet Provider
 // ============================================================================
 
-if (FEATURES.COINBASE_INJECTION) {
+if (FEATURES.COINBASE_PROVIDER) {
   // Coinbase Wallet uses the same EIP-1193 interface as Metamask
   // but identifies itself differently
   class CoinbaseProvider {
@@ -1047,7 +1051,7 @@ if (FEATURES.COINBASE_INJECTION) {
 
   // Expose as window.ethereum if Metamask is not enabled
   // Coinbase Wallet can coexist with Metamask via different access patterns
-  if (!FEATURES.METAMASK_INJECTION) {
+  if (!FEATURES.EVM_PROVIDER) {
     Object.defineProperty(window, 'ethereum', {
       get() {
         return coinbaseWallet;
