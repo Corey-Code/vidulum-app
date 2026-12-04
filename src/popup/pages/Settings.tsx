@@ -31,11 +31,11 @@ interface FeatureSettings {
   DEVELOPER_MODE?: boolean;
 }
 
-interface DAppCompatibilitySettings {
-  enableKeplrInjection: boolean;
-  enableMetamaskInjection: boolean;
-  enablePhantomInjection: boolean;
-  enableCoinbaseInjection: boolean;
+interface ProviderCompatibilitySettings {
+  cosmos: boolean;
+  evm: boolean;
+  solana: boolean;
+  coinbase: boolean;
 }
 
 interface SettingsProps {
@@ -57,11 +57,12 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
     return true;
   };
 
-  // dApp compatibility settings
-  const [enableKeplrInjection, setEnableKeplrInjection] = useState(false);
-  const [enableMetamaskInjection, setEnableMetamaskInjection] = useState(false);
-  const [enablePhantomInjection, setEnablePhantomInjection] = useState(false);
-  const [enableCoinbaseInjection, setEnableCoinbaseInjection] = useState(false);
+  const [providerSettings, setProviderSettings] = useState<ProviderCompatibilitySettings>({
+    cosmos: false,
+    evm: false,
+    solana: false,
+    coinbase: false,
+  });
   const [loadingSettings, setLoadingSettings] = useState(true);
 
   // Feature flags state
@@ -73,7 +74,6 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
     DEVELOPER_MODE: FEATURES.DEVELOPER_MODE,
   });
   const [featuresExpanded, setFeaturesExpanded] = useState(false);
-  const [replacementCompatExpanded, setReplacementCompatExpanded] = useState(false);
 
   // Load settings on mount
   useEffect(() => {
@@ -81,10 +81,12 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
       try {
         const result = await browser.storage.local.get(SETTINGS_KEY);
         const settings = result[SETTINGS_KEY] || {};
-        setEnableKeplrInjection(settings.enableKeplrInjection ?? false);
-        setEnableMetamaskInjection(settings.enableMetamaskInjection ?? false);
-        setEnablePhantomInjection(settings.enablePhantomInjection ?? false);
-        setEnableCoinbaseInjection(settings.enableCoinbaseInjection ?? false);
+        setProviderSettings({
+          cosmos: settings.providers?.cosmos ?? settings.enableKeplrInjection ?? false,
+          evm: settings.providers?.evm ?? settings.enableMetamaskInjection ?? false,
+          solana: settings.providers?.solana ?? settings.enablePhantomInjection ?? false,
+          coinbase: settings.providers?.coinbase ?? settings.enableCoinbaseInjection ?? false,
+        });
 
         // Load feature settings
         setFeatureSettings({
@@ -104,107 +106,43 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
     loadSettings();
   }, []);
 
-  // Handle Keplr injection toggle
-  const handleKeplrInjectionToggle = async (enabled: boolean) => {
-    setEnableKeplrInjection(enabled);
+  const handleProviderToggle = async (
+    providerKey: keyof ProviderCompatibilitySettings,
+    enabled: boolean,
+    title: string
+  ) => {
+    setProviderSettings((prev) => ({ ...prev, [providerKey]: enabled }));
     if (skipDemoSave()) return;
     try {
       const result = await browser.storage.local.get(SETTINGS_KEY);
       const settings = result[SETTINGS_KEY] || {};
-      settings.enableKeplrInjection = enabled;
+      settings.providers = {
+        cosmos: providerSettings.cosmos,
+        evm: providerSettings.evm,
+        solana: providerSettings.solana,
+        coinbase: providerSettings.coinbase,
+        [providerKey]: enabled,
+      };
+      // Keep legacy keys in sync while the provider layer still reads them as fallback.
+      settings.enableKeplrInjection = settings.providers.cosmos;
+      settings.enableMetamaskInjection = settings.providers.evm;
+      settings.enablePhantomInjection = settings.providers.solana;
+      settings.enableCoinbaseInjection = settings.providers.coinbase;
       await browser.storage.local.set({ [SETTINGS_KEY]: settings });
       toast({
-        title: enabled ? 'Keplr mode enabled' : 'Keplr mode disabled',
+        title: enabled ? `${title} enabled` : `${title} disabled`,
         description: 'Refresh any open dApp pages to apply changes',
         status: 'info',
         duration: 4000,
       });
     } catch (error) {
-      console.error('Failed to save Keplr injection setting:', error);
+      console.error('Failed to save provider injection setting:', error);
       toast({
         title: 'Failed to save setting',
         status: 'error',
         duration: 2000,
       });
-      setEnableKeplrInjection(!enabled); // Revert
-    }
-  };
-
-  // Handle Metamask injection toggle
-  const handleMetamaskInjectionToggle = async (enabled: boolean) => {
-    setEnableMetamaskInjection(enabled);
-    if (skipDemoSave()) return;
-    try {
-      const result = await browser.storage.local.get(SETTINGS_KEY);
-      const settings = result[SETTINGS_KEY] || {};
-      settings.enableMetamaskInjection = enabled;
-      await browser.storage.local.set({ [SETTINGS_KEY]: settings });
-      toast({
-        title: enabled ? 'Metamask mode enabled' : 'Metamask mode disabled',
-        description: 'Refresh any open dApp pages to apply changes',
-        status: 'info',
-        duration: 4000,
-      });
-    } catch (error) {
-      console.error('Failed to save Metamask injection setting:', error);
-      toast({
-        title: 'Failed to save setting',
-        status: 'error',
-        duration: 2000,
-      });
-      setEnableMetamaskInjection(!enabled); // Revert
-    }
-  };
-
-  // Handle Phantom injection toggle
-  const handlePhantomInjectionToggle = async (enabled: boolean) => {
-    setEnablePhantomInjection(enabled);
-    if (skipDemoSave()) return;
-    try {
-      const result = await browser.storage.local.get(SETTINGS_KEY);
-      const settings = result[SETTINGS_KEY] || {};
-      settings.enablePhantomInjection = enabled;
-      await browser.storage.local.set({ [SETTINGS_KEY]: settings });
-      toast({
-        title: enabled ? 'Phantom mode enabled' : 'Phantom mode disabled',
-        description: 'Refresh any open dApp pages to apply changes',
-        status: 'info',
-        duration: 4000,
-      });
-    } catch (error) {
-      console.error('Failed to save Phantom injection setting:', error);
-      toast({
-        title: 'Failed to save setting',
-        status: 'error',
-        duration: 2000,
-      });
-      setEnablePhantomInjection(!enabled); // Revert
-    }
-  };
-
-  // Handle Coinbase Wallet injection toggle
-  const handleCoinbaseInjectionToggle = async (enabled: boolean) => {
-    setEnableCoinbaseInjection(enabled);
-    if (skipDemoSave()) return;
-    try {
-      const result = await browser.storage.local.get(SETTINGS_KEY);
-      const settings = result[SETTINGS_KEY] || {};
-      settings.enableCoinbaseInjection = enabled;
-      await browser.storage.local.set({ [SETTINGS_KEY]: settings });
-      toast({
-        title: enabled ? 'Coinbase Wallet mode enabled' : 'Coinbase Wallet mode disabled',
-        description: 'Refresh any open dApp pages to apply changes',
-        status: 'info',
-        duration: 4000,
-      });
-    } catch (error) {
-      console.error('Failed to save Coinbase injection setting:', error);
-      toast({
-        title: 'Failed to save setting',
-        status: 'error',
-        duration: 2000,
-      });
-      setEnableCoinbaseInjection(!enabled); // Revert
+      setProviderSettings((prev) => ({ ...prev, [providerKey]: !enabled }));
     }
   };
 
@@ -365,180 +303,115 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
 
           <Divider borderColor="#2a2a2a" />
 
-          {/* Replacement Compatibility Section (Collapsible) */}
           <Box>
-            <HStack
-              justify="space-between"
-              align="center"
-              cursor="pointer"
-              onClick={() => setReplacementCompatExpanded(!replacementCompatExpanded)}
-              _hover={{ bg: 'rgba(255, 255, 255, 0.02)' }}
-              p={2}
-              borderRadius="md"
-              transition="all 0.2s"
-            >
-              <VStack align="start" spacing={0}>
-                <Text fontSize="sm" color="gray.400">
-                  Replacement Compatibility
+            <Text fontSize="sm" color="gray.400" mb={1}>
+              Vidulum Webpage Injection
+            </Text>
+            <Text fontSize="xs" color="gray.600" mb={4}>
+              Expose Vidulum-compatible wallet APIs for supported dApp ecosystems without
+              presenting another wallet brand in the extension UI.
+            </Text>
+
+            <VStack spacing={3} align="stretch">
+              <Box>
+                <HStack justify="space-between" align="center">
+                  <VStack align="start" spacing={0} flex={1}>
+                    <Text fontSize="sm" color="white">
+                      Cosmos apps
+                    </Text>
+                    <Text fontSize="xs" color="gray.500">
+                      Vidulum injects Keplr-compatible globals (`window.keplr`, offline signers)
+                    </Text>
+                  </VStack>
+                  <Switch
+                    colorScheme="cyan"
+                    isChecked={providerSettings.cosmos}
+                    onChange={(e) =>
+                      handleProviderToggle('cosmos', e.target.checked, 'Vidulum Cosmos injection')
+                    }
+                    isDisabled={loadingSettings}
+                  />
+                </HStack>
+                <Text fontSize="xs" color="gray.600" mt={2}>
+                  Covers Cosmos chains in Vidulum, including Injective (`injective-1`) through the
+                  Keplr-style API surface.
                 </Text>
-                <Text fontSize="xs" color="gray.600">
-                  Replace other wallet providers
-                </Text>
-              </VStack>
-              <IconButton
-                aria-label="Toggle replacement compatibility"
-                icon={replacementCompatExpanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
-                variant="ghost"
-                size="sm"
-                color="gray.500"
-              />
-            </HStack>
+              </Box>
 
-            <Collapse in={replacementCompatExpanded} animateOpacity>
-              <VStack spacing={3} align="stretch" mt={3} pl={2}>
-                {/* Keplr Replacement */}
-                <Box>
-                  <HStack justify="space-between" align="center">
-                    <VStack align="start" spacing={0} flex={1}>
-                      <Text fontSize="sm" color="white">
-                        Keplr (Cosmos)
-                      </Text>
-                      <Text fontSize="xs" color="gray.500">
-                        Inject as window.keplr
-                      </Text>
-                    </VStack>
-                    <Switch
-                      colorScheme="cyan"
-                      isChecked={enableKeplrInjection}
-                      onChange={(e) => handleKeplrInjectionToggle(e.target.checked)}
-                      isDisabled={loadingSettings}
-                    />
-                  </HStack>
-                  {enableKeplrInjection && (
-                    <Box
-                      mt={2}
-                      p={2}
-                      bg="rgba(6, 182, 212, 0.1)"
-                      borderRadius="lg"
-                      border="1px"
-                      borderColor="cyan.700"
-                    >
-                      <Text fontSize="xs" color="cyan.300">
-                        ⚡ Active - Disable if Keplr is installed
-                      </Text>
-                    </Box>
-                  )}
-                </Box>
+              <Divider borderColor="#1a1a1a" />
 
-                <Divider borderColor="#1a1a1a" />
+              <Box>
+                <HStack justify="space-between" align="center">
+                  <VStack align="start" spacing={0} flex={1}>
+                    <Text fontSize="sm" color="white">
+                      EVM apps
+                    </Text>
+                    <Text fontSize="xs" color="gray.500">
+                      Vidulum injects an EIP-1193 provider on `window.ethereum`
+                    </Text>
+                  </VStack>
+                  <Switch
+                    colorScheme="cyan"
+                    isChecked={providerSettings.evm}
+                    onChange={(e) =>
+                      handleProviderToggle('evm', e.target.checked, 'Vidulum EVM injection')
+                    }
+                    isDisabled={loadingSettings}
+                  />
+                </HStack>
+              </Box>
 
-                {/* Metamask Replacement */}
-                <Box>
-                  <HStack justify="space-between" align="center">
-                    <VStack align="start" spacing={0} flex={1}>
-                      <Text fontSize="sm" color="white">
-                        Metamask (EVM)
-                      </Text>
-                      <Text fontSize="xs" color="gray.500">
-                        Inject as window.ethereum
-                      </Text>
-                    </VStack>
-                    <Switch
-                      colorScheme="cyan"
-                      isChecked={enableMetamaskInjection}
-                      onChange={(e) => handleMetamaskInjectionToggle(e.target.checked)}
-                      isDisabled={loadingSettings}
-                    />
-                  </HStack>
-                  {enableMetamaskInjection && (
-                    <Box
-                      mt={2}
-                      p={2}
-                      bg="rgba(6, 182, 212, 0.1)"
-                      borderRadius="lg"
-                      border="1px"
-                      borderColor="cyan.700"
-                    >
-                      <Text fontSize="xs" color="cyan.300">
-                        ⚡ Active - Disable if Metamask is installed
-                      </Text>
-                    </Box>
-                  )}
-                </Box>
+              <Divider borderColor="#1a1a1a" />
 
-                <Divider borderColor="#1a1a1a" />
+              <Box>
+                <HStack justify="space-between" align="center">
+                  <VStack align="start" spacing={0} flex={1}>
+                    <Text fontSize="sm" color="white">
+                      Solana apps
+                    </Text>
+                    <Text fontSize="xs" color="gray.500">
+                      Vidulum injects Phantom-style globals (`window.solana`, `window.phantom`)
+                    </Text>
+                  </VStack>
+                  <Switch
+                    colorScheme="cyan"
+                    isChecked={providerSettings.solana}
+                    onChange={(e) =>
+                      handleProviderToggle('solana', e.target.checked, 'Vidulum Solana injection')
+                    }
+                    isDisabled={loadingSettings}
+                  />
+                </HStack>
+              </Box>
 
-                {/* Phantom Replacement */}
-                <Box>
-                  <HStack justify="space-between" align="center">
-                    <VStack align="start" spacing={0} flex={1}>
-                      <Text fontSize="sm" color="white">
-                        Phantom (Solana)
-                      </Text>
-                      <Text fontSize="xs" color="gray.500">
-                        Inject as window.solana
-                      </Text>
-                    </VStack>
-                    <Switch
-                      colorScheme="cyan"
-                      isChecked={enablePhantomInjection}
-                      onChange={(e) => handlePhantomInjectionToggle(e.target.checked)}
-                      isDisabled={loadingSettings}
-                    />
-                  </HStack>
-                  {enablePhantomInjection && (
-                    <Box
-                      mt={2}
-                      p={2}
-                      bg="rgba(6, 182, 212, 0.1)"
-                      borderRadius="lg"
-                      border="1px"
-                      borderColor="cyan.700"
-                    >
-                      <Text fontSize="xs" color="cyan.300">
-                        ⚡ Active - Disable if Phantom is installed
-                      </Text>
-                    </Box>
-                  )}
-                </Box>
+              <Divider borderColor="#1a1a1a" />
 
-                <Divider borderColor="#1a1a1a" />
-
-                {/* Coinbase Wallet Replacement */}
-                <Box>
-                  <HStack justify="space-between" align="center">
-                    <VStack align="start" spacing={0} flex={1}>
-                      <Text fontSize="sm" color="white">
-                        Coinbase Wallet
-                      </Text>
-                      <Text fontSize="xs" color="gray.500">
-                        Multi-chain wallet compatibility
-                      </Text>
-                    </VStack>
-                    <Switch
-                      colorScheme="cyan"
-                      isChecked={enableCoinbaseInjection}
-                      onChange={(e) => handleCoinbaseInjectionToggle(e.target.checked)}
-                      isDisabled={loadingSettings}
-                    />
-                  </HStack>
-                  {enableCoinbaseInjection && (
-                    <Box
-                      mt={2}
-                      p={2}
-                      bg="rgba(6, 182, 212, 0.1)"
-                      borderRadius="lg"
-                      border="1px"
-                      borderColor="cyan.700"
-                    >
-                      <Text fontSize="xs" color="cyan.300">
-                        ⚡ Active - Coinbase Wallet mode enabled
-                      </Text>
-                    </Box>
-                  )}
-                </Box>
-              </VStack>
-            </Collapse>
+              <Box>
+                <HStack justify="space-between" align="center">
+                  <VStack align="start" spacing={0} flex={1}>
+                    <Text fontSize="sm" color="white">
+                      Coinbase-compatible EVM apps
+                    </Text>
+                    <Text fontSize="xs" color="gray.500">
+                      Vidulum exposes `window.coinbaseWalletExtension` and can back `window.ethereum`
+                      when EVM mode is off
+                    </Text>
+                  </VStack>
+                  <Switch
+                    colorScheme="cyan"
+                    isChecked={providerSettings.coinbase}
+                    onChange={(e) =>
+                      handleProviderToggle(
+                        'coinbase',
+                        e.target.checked,
+                        'Vidulum Coinbase-compatible injection'
+                      )
+                    }
+                    isDisabled={loadingSettings}
+                  />
+                </HStack>
+              </Box>
+            </VStack>
           </Box>
 
           <Divider borderColor="#2a2a2a" />

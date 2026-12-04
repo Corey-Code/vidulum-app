@@ -4,6 +4,7 @@ import { Keyring } from '@/lib/crypto/keyring';
 import { EncryptedStorage } from '@/lib/storage/encrypted-storage';
 import { getChainInfo, SUPPORTED_CHAINS } from '@/lib/cosmos/chains';
 import { initDeveloperModeLogging } from '@/lib/debug/developerMode';
+import { fromBech32 } from '@cosmjs/encoding';
 import type { BgSessionStatus } from '@/types/session';
 import type { ApprovalStatus, StoredApprovalRecord } from '@/types/flows';
 
@@ -280,6 +281,8 @@ async function handleGetKey(origin: string, payload: any = {}): Promise<MessageR
   // Get the chain's bech32 prefix and convert address
   const chainInfo = getChainInfo(chainId);
   let bech32Address = account.address;
+  let algo = account.algo;
+  let addressBytes = new Uint8Array([]);
 
   if (chainInfo?.bech32Config?.bech32PrefixAccAddr) {
     const prefix = chainInfo.bech32Config.bech32PrefixAccAddr;
@@ -287,6 +290,7 @@ async function handleGetKey(origin: string, payload: any = {}): Promise<MessageR
     const ethSecp = keyring.getEthSecpAddress(prefix, account.accountIndex);
     if (ethSecp) {
       bech32Address = ethSecp;
+      algo = 'ethsecp256k1';
     } else if (chainInfo.bip44?.coinType === 60 || prefix === 'inj' || prefix === 'evmos') {
       return {
         success: false,
@@ -297,13 +301,19 @@ async function handleGetKey(origin: string, payload: any = {}): Promise<MessageR
     }
   }
 
+  try {
+    addressBytes = fromBech32(bech32Address).data;
+  } catch {
+    addressBytes = new Uint8Array([]);
+  }
+
   const key = {
     name: account.name,
-    algo: account.algo,
+    algo,
     // Serialize pubKey as array for consistency with signDirect bytes handling
     // Consumer can convert back: new Uint8Array(pubKey)
     pubKey: Array.from(account.pubKey),
-    address: bech32Address,
+    address: Array.from(addressBytes),
     bech32Address: bech32Address,
     isNanoLedger: false,
     isKeystone: false,

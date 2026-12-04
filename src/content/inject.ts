@@ -28,10 +28,12 @@ void initDeveloperModeLogging();
 async function injectScript() {
   try {
     // Read user settings from chrome.storage
-    let enableKeplrInjection = false; // Default: disabled
-    let enableMetamaskInjection = false; // Default: disabled
-    let enablePhantomInjection = false; // Default: disabled
-    let enableCoinbaseInjection = false; // Default: disabled
+    let providers = {
+      cosmos: false,
+      evm: false,
+      solana: false,
+      coinbase: false,
+    };
     let features = {
       VIDULUM_INJECTION: true, // Default
       WALLET_CONNECT: false, // Default
@@ -43,10 +45,12 @@ async function injectScript() {
     try {
       const result = await browser.storage.local.get(SETTINGS_KEY);
       const settings = result[SETTINGS_KEY] || {};
-      enableKeplrInjection = settings.enableKeplrInjection ?? false;
-      enableMetamaskInjection = settings.enableMetamaskInjection ?? false;
-      enablePhantomInjection = settings.enablePhantomInjection ?? false;
-      enableCoinbaseInjection = settings.enableCoinbaseInjection ?? false;
+      providers = {
+        cosmos: settings.providers?.cosmos ?? settings.enableKeplrInjection ?? false,
+        evm: settings.providers?.evm ?? settings.enableMetamaskInjection ?? false,
+        solana: settings.providers?.solana ?? settings.enablePhantomInjection ?? false,
+        coinbase: settings.providers?.coinbase ?? settings.enableCoinbaseInjection ?? false,
+      };
 
       // Load feature settings
       if (settings.features) {
@@ -68,10 +72,7 @@ async function injectScript() {
     configElement.id = 'vidulum-config';
     configElement.type = 'application/json';
     configElement.textContent = JSON.stringify({
-      enableKeplrInjection,
-      enableMetamaskInjection,
-      enablePhantomInjection,
-      enableCoinbaseInjection,
+      providers,
       features,
     });
     (document.head || document.documentElement).appendChild(configElement);
