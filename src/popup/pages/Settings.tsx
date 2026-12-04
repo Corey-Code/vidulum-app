@@ -316,6 +316,29 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
     resetRevealState();
   };
 
+  const handleOpenSidePanel = async () => {
+    try {
+      const sidePanel = (chrome as typeof chrome & { sidePanel?: any }).sidePanel;
+      if (!sidePanel?.open) {
+        throw new Error('Chrome side panel is not available in this browser.');
+      }
+
+      // Keep this call directly in the click handler so Chrome treats it as user gesture.
+      await sidePanel.open({ windowId: chrome.windows.WINDOW_ID_CURRENT });
+      window.close();
+    } catch (error) {
+      toast({
+        title: 'Could not open side panel',
+        description:
+          error instanceof Error
+            ? error.message
+            : 'This browser may not support the Chrome side panel API.',
+        status: 'warning',
+        duration: 3500,
+      });
+    }
+  };
+
   return (
     <Box h="full" bg="#0a0a0a" display="flex" flexDirection="column" color="white">
       {/* Header */}
@@ -361,6 +384,26 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
                 ? 'Wallet will only lock when browser closes'
                 : `Wallet will lock after ${autoLockMinutes} minutes of inactivity`}
             </Text>
+          </Box>
+
+          <Divider borderColor="#2a2a2a" />
+
+          <Box>
+            <Text fontSize="sm" color="gray.400" mb={2}>
+              Display Mode
+            </Text>
+            <Text fontSize="xs" color="gray.500" mb={3}>
+              Keep normal toolbar popup behavior, or pin the wallet to Chrome side panel.
+            </Text>
+            <Button
+              w="full"
+              variant="outline"
+              borderColor="#3a3a3a"
+              borderRadius="xl"
+              onClick={handleOpenSidePanel}
+            >
+              Open in Side Panel
+            </Button>
           </Box>
 
           <Divider borderColor="#2a2a2a" />
