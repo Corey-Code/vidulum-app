@@ -41,6 +41,7 @@ import { useChainStore } from '@/store/chainStore';
 import type { AddAccountFlow } from '@/types/flows';
 import { UI_CHAINS, SUPPORTED_CHAINS, getNetworkType } from '@/lib/cosmos/chains';
 import { Keyring } from '@/lib/crypto/keyring';
+import { isEthSecpCosmosPrefix } from '@/lib/cosmos/ethsecp256k1';
 import {
   fetchChainAssets,
   RegistryAsset,
@@ -106,6 +107,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     deriveAccountFromSource,
     getSourceWallets,
     getAddressForChain,
+    ensureEthSecpAddress,
     getBitcoinAddress,
     getEvmAddress,
     getSvmAddress,
@@ -282,6 +284,30 @@ const Dashboard: React.FC<DashboardProps> = ({
         });
     }
   }, [isEvmSelected, selectedChainId, selectedAccount, getEvmAddress]);
+
+  // Derive ethsecp Cosmos addresses (Injective) when that network is selected
+  useEffect(() => {
+    if (
+      !isCosmosSelected ||
+      !selectedAccount ||
+      !selectedChain.prefix ||
+      !isEthSecpCosmosPrefix(selectedChain.prefix)
+    ) {
+      return;
+    }
+    if (getAddressForChain(selectedChain.prefix)) return;
+
+    void ensureEthSecpAddress(selectedChain.prefix, selectedAccount.accountIndex).catch((err) => {
+      console.error('Failed to derive ethsecp Cosmos address:', err);
+    });
+  }, [
+    isCosmosSelected,
+    selectedChain.prefix,
+    selectedChainId,
+    selectedAccount,
+    getAddressForChain,
+    ensureEthSecpAddress,
+  ]);
 
   // Derive SVM address when SVM network is selected
   useEffect(() => {
@@ -636,8 +662,16 @@ const Dashboard: React.FC<DashboardProps> = ({
       return cachedAddr || 'Deriving...';
     }
 
-    // For Cosmos / tm2 chains, convert address prefix
+    // For Cosmos / tm2 chains, convert address prefix (ethsecp uses coin type 60 cache)
     if ((isCosmosSelected || isTm2Selected) && selectedChain.prefix) {
+      if (isEthSecpCosmosPrefix(selectedChain.prefix)) {
+        return (
+          useWalletStore
+            .getState()
+            .keyring?.getEthSecpAddress(selectedChain.prefix, account.accountIndex ?? 0) ||
+          'Deriving...'
+        );
+      }
       try {
         return Keyring.convertAddress(account.address, selectedChain.prefix);
       } catch {

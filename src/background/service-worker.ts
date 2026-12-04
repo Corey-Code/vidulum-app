@@ -282,11 +282,19 @@ async function handleGetKey(origin: string, payload: any = {}): Promise<MessageR
   let bech32Address = account.address;
 
   if (chainInfo?.bech32Config?.bech32PrefixAccAddr) {
-    // Convert address to chain's prefix
-    bech32Address = Keyring.convertAddress(
-      account.address,
-      chainInfo.bech32Config.bech32PrefixAccAddr
-    );
+    const prefix = chainInfo.bech32Config.bech32PrefixAccAddr;
+    // ethsecp chains (Injective) use coin type 60 — never rewrite a coin-118 address.
+    const ethSecp = keyring.getEthSecpAddress(prefix, account.accountIndex);
+    if (ethSecp) {
+      bech32Address = ethSecp;
+    } else if (chainInfo.bip44?.coinType === 60 || prefix === 'inj' || prefix === 'evmos') {
+      return {
+        success: false,
+        error: `ethsecp address for ${prefix} not derived yet — unlock the wallet in the popup`,
+      };
+    } else {
+      bech32Address = Keyring.convertAddress(account.address, prefix);
+    }
   }
 
   const key = {

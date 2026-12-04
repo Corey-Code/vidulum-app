@@ -387,7 +387,8 @@ function transformChain(chain: ChainRegistryChain): WalletChainConfig | null {
     type: 'cosmos',
     enabled: false, // User must enable chains
     symbol: stakingDenom?.replace(/^u/, '').toUpperCase() || chain.bech32_prefix.toUpperCase(),
-    decimals: 6, // Standard for most Cosmos chains
+    // Default micro-denom chains use 6; override from assetlist after fetch (see main()).
+    decimals: 6,
     coinType: chain.slip44,
     rpc: rpcEndpoints,
     rest: restEndpoints,
@@ -738,7 +739,18 @@ async function syncChainRegistry(chainNames: string[] = DEFAULT_CHAINS) {
     if (assetData) {
       const walletAssets = transformAssets(assetData);
       assetsByChain.set(chainName, walletAssets);
-      console.log(` ✅ (${walletAssets.length} assets)`);
+      // Prefer native asset display decimals (e.g. Injective INJ = 18, not hardcoded 6).
+      const native =
+        walletAssets.find((asset) => asset.denom === walletChain.feeDenom) ||
+        walletAssets.find((asset) => asset.type === 'native') ||
+        walletAssets[0];
+      if (native?.decimals != null) {
+        walletChain.decimals = native.decimals;
+        if (native.symbol) {
+          walletChain.symbol = native.symbol;
+        }
+      }
+      console.log(` ✅ (${walletAssets.length} assets, ${walletChain.decimals} decimals)`);
     } else {
       console.log(' ✅ (no assets)');
     }

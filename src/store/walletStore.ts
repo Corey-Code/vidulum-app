@@ -20,6 +20,12 @@ import {
   resolveUtxoAddressStyle,
 } from '@/lib/crypto/bitcoin';
 import {
+  isEthSecpCosmosNetwork,
+  isEthSecpCosmosPrefix,
+  sendEthSecpTokens,
+  signAndBroadcastEthSecp,
+} from '@/lib/cosmos/ethsecp256k1';
+import {
   DEMO_MNEMONIC,
   applyDemoMessages,
   demoAddressForPrefix,
@@ -111,6 +117,9 @@ async function preDeriveAllAccounts(keyring: Keyring): Promise<void> {
   const bitcoinNetworks = networkRegistry.getEnabledByType('bitcoin');
   const evmNetworks = networkRegistry.getEnabledByType('evm');
   const svmNetworks = networkRegistry.getEnabledByType('svm');
+  const ethSecpCosmosNetworks = networkRegistry
+    .getEnabledByType('cosmos')
+    .filter((network) => isEthSecpCosmosNetwork(network));
 
   for (const account of accounts) {
     const accountIndex = account.accountIndex;
@@ -141,6 +150,19 @@ async function preDeriveAllAccounts(keyring: Keyring): Promise<void> {
         await keyring.deriveEvmAccount(network.id, network.chainId, accountIndex);
       } catch (error) {
         console.warn(`Could not derive ${network.id} address for account ${accountIndex}:`, error);
+      }
+    }
+
+    // Derive ethsecp Cosmos addresses (Injective / Evmos) from coin-type-60 keys
+    for (const network of ethSecpCosmosNetworks) {
+      if (keyring.getEthSecpAddress(network.bech32Prefix, accountIndex)) continue;
+      try {
+        await keyring.deriveEthSecpAddress(network.bech32Prefix, accountIndex);
+      } catch (error) {
+        console.warn(
+          `Could not derive ethsecp ${network.id} address for account ${accountIndex}:`,
+          error
+        );
       }
     }
 
@@ -269,6 +291,8 @@ interface WalletState {
 
   // Get address for a specific chain (converts bech32 prefix)
   getAddressForChain: (chainPrefix: string) => string | null;
+  /** Derive/cache ethsecp bech32 address (Injective inj1…) for the selected account. */
+  ensureEthSecpAddress: (chainPrefix: string, accountIndex?: number) => Promise<string | null>;
 
   // Session management
   updateSession: () => Promise<void>;
@@ -1304,7 +1328,35 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       throw new Error(`Chain ${chainId} not supported`);
     }
 
+    const cosmosNetwork = networkRegistry.getCosmos(chainId);
     const chainPrefix = chainInfo.bech32Config.bech32PrefixAccAddr;
+
+    // Injective / ethsecp chains need coin-type-60 keys + keccak signing.
+    if (isEthSecpCosmosNetwork(cosmosNetwork)) {
+      if (!keyring.hasMnemonic()) {
+        throw new Error('Mnemonic not available - wallet may need to be unlocked');
+      }
+      const signerAddress = await keyring.deriveEthSecpAddress(
+        chainPrefix,
+        selectedAccount.accountIndex
+      );
+      if (fromAddress && fromAddress !== signerAddress) {
+        console.warn(
+          `sendTokens signer mismatch: requested ${fromAddress}, using selected account ${signerAddress}`
+        );
+      }
+      const result = await sendEthSecpTokens({
+        network: cosmosNetwork!,
+        mnemonic: keyring.getMnemonic(),
+        accountIndex: selectedAccount.accountIndex,
+        toAddress,
+        amount,
+        denom,
+        memo,
+      });
+      return result.transactionHash;
+    }
+
     const wallet = await keyring.getWalletForChain(chainPrefix, selectedAccount.accountIndex);
     const signerAddress = Keyring.convertAddress(selectedAccount.address, chainPrefix);
     if (fromAddress && fromAddress !== signerAddress) {
@@ -1402,6 +1454,25 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
     // Get the bech32 prefix for this chain
     const chainPrefix = chainInfo.bech32Config.bech32PrefixAccAddr;
+    const cosmosNetwork = networkRegistry.getCosmos(chainId);
+
+    if (isEthSecpCosmosNetwork(cosmosNetwork)) {
+      if (!keyring.hasMnemonic()) {
+        throw new Error('Mnemonic not available - wallet may need to be unlocked');
+      }
+      const gasLimit = fee?.gas ? parseInt(fee.gas, 10) : 200000;
+      const feeAmount = fee?.amount?.[0]?.amount;
+      const result = await signAndBroadcastEthSecp({
+        network: cosmosNetwork!,
+        mnemonic: keyring.getMnemonic(),
+        accountIndex: selectedAccount.accountIndex,
+        messages,
+        memo,
+        gasLimit: Number.isFinite(gasLimit) ? gasLimit : 200000,
+        feeAmount,
+      });
+      return result.transactionHash;
+    }
 
     // Get a wallet with the correct prefix for this chain, ensuring the selected account's index is included
     const wallet = await keyring.getWalletForChain(chainPrefix, selectedAccount.accountIndex);
@@ -1486,40 +1557,57 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
     // Get the bech32 prefix for this chain
     const chainPrefix = chainInfo.bech32Config.bech32PrefixAccAddr;
+    const cosmosNetwork = networkRegistry.getCosmos(chainId);
 
-    // Check if this is an imported account (has its own mnemonic)
+    // Ensure mnemonic is available for ethsecp and standard paths below.
     const isImportedAccount = selectedAccount.id.startsWith('imported-');
-
-    let wallet: DirectSecp256k1HdWallet;
+    let ethSecpMnemonic: string | null = null;
 
     if (isImportedAccount) {
-      // For imported accounts, load their specific mnemonic
-      const importedMnemonic = await EncryptedStorage.getImportedAccountMnemonic(
+      ethSecpMnemonic = await EncryptedStorage.getImportedAccountMnemonic(
         selectedAccount.address,
         password
       );
-
-      if (!importedMnemonic) {
+      if (!ethSecpMnemonic) {
         throw new Error(
           'Failed to decrypt imported account mnemonic: incorrect password or corrupted data'
         );
       }
+    } else if (!keyring.hasMnemonic()) {
+      const storedWallet = await EncryptedStorage.loadWallet(password);
+      if (!storedWallet || !storedWallet.mnemonic) {
+        throw new Error('Incorrect password or wallet not found');
+      }
+      keyring.setMnemonic(storedWallet.mnemonic);
+      ethSecpMnemonic = storedWallet.mnemonic;
+    } else {
+      ethSecpMnemonic = keyring.getMnemonic();
+    }
 
+    if (isEthSecpCosmosNetwork(cosmosNetwork)) {
+      const gasLimit = fee?.gas ? parseInt(fee.gas, 10) : 200000;
+      const feeAmount = fee?.amount?.[0]?.amount;
+      const result = await signAndBroadcastEthSecp({
+        network: cosmosNetwork!,
+        mnemonic: ethSecpMnemonic!,
+        accountIndex: isImportedAccount ? 0 : selectedAccount.accountIndex,
+        messages,
+        memo,
+        gasLimit: Number.isFinite(gasLimit) ? gasLimit : 200000,
+        feeAmount,
+      });
+      return result.transactionHash;
+    }
+
+    let wallet: DirectSecp256k1HdWallet;
+
+    if (isImportedAccount) {
       // Create wallet from imported account's mnemonic with the target chain prefix
-      wallet = await DirectSecp256k1HdWallet.fromMnemonic(importedMnemonic, {
+      wallet = await DirectSecp256k1HdWallet.fromMnemonic(ethSecpMnemonic!, {
         prefix: chainPrefix,
         hdPaths: [makeCosmoshubPath(0)], // Imported accounts always use index 0
       });
     } else {
-      // For main wallet accounts, load the main mnemonic if needed
-      if (!keyring.hasMnemonic()) {
-        const storedWallet = await EncryptedStorage.loadWallet(password);
-        if (!storedWallet || !storedWallet.mnemonic) {
-          throw new Error('Incorrect password or wallet not found');
-        }
-        keyring.setMnemonic(storedWallet.mnemonic);
-      }
-
       // Get a wallet with the correct prefix for this chain
       const accountIndexToUse = selectedAccount.accountIndex ?? 0;
       wallet = await keyring.getWalletForChain(chainPrefix, accountIndexToUse);
@@ -1583,11 +1671,18 @@ export const useWalletStore = create<WalletState>((set, get) => ({
   },
 
   getAddressForChain: (chainPrefix: string) => {
-    const { selectedAccount, isDemo } = get();
+    const { selectedAccount, isDemo, keyring } = get();
     if (!selectedAccount) return null;
 
     if (isDemo) {
       return demoAddressForPrefix(chainPrefix, selectedAccount.accountIndex ?? 0);
+    }
+
+    // ethsecp chains (Injective) use coin type 60 — never rewrite a coin-118 address.
+    if (isEthSecpCosmosPrefix(chainPrefix)) {
+      return (
+        keyring?.getEthSecpAddress(chainPrefix, selectedAccount.accountIndex ?? 0) ?? null
+      );
     }
 
     // If address already has the right prefix, return it
@@ -1599,6 +1694,30 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     try {
       return Keyring.convertAddress(selectedAccount.address, chainPrefix);
     } catch {
+      return null;
+    }
+  },
+
+  ensureEthSecpAddress: async (chainPrefix: string, accountIndex?: number) => {
+    const { selectedAccount, isDemo, keyring, updateSession } = get();
+    if (!selectedAccount) return null;
+    if (!isEthSecpCosmosPrefix(chainPrefix)) return null;
+
+    const idx = accountIndex ?? selectedAccount.accountIndex ?? 0;
+    if (isDemo) {
+      return demoAddressForPrefix(chainPrefix, idx);
+    }
+    if (!keyring) return null;
+
+    const cached = keyring.getEthSecpAddress(chainPrefix, idx);
+    if (cached) return cached;
+
+    try {
+      const address = await keyring.deriveEthSecpAddress(chainPrefix, idx);
+      await updateSession();
+      return address;
+    } catch (error) {
+      console.error('Failed to derive ethsecp address:', error);
       return null;
     }
   },

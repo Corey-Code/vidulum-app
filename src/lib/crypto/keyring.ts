@@ -26,6 +26,11 @@ import {
 } from './bitcoin';
 import { deriveEvmKeyPair, getEvmDerivationPath } from './evm';
 import { deriveSolanaKeyPair, getSolanaDerivationPath } from './solana';
+import {
+  deriveEthSecpBech32Address,
+  ethHexToBech32,
+  isEthSecpCosmosPrefix,
+} from '@/lib/cosmos/ethsecp256k1';
 import { networkRegistry } from '@/lib/networks';
 import type { KeyringCapability } from '@/types/session';
 
@@ -86,6 +91,8 @@ export class Keyring {
   private bitcoinAccounts: Map<string, BitcoinKeyringAccount> = new Map(); // `networkId-accountIndex` -> account
   private evmAccounts: Map<string, EvmKeyringAccount> = new Map(); // `networkId-accountIndex` -> account
   private svmAccounts: Map<string, SvmKeyringAccount> = new Map(); // `networkId-accountIndex` -> account
+  /** Cached ethsecp bech32 addresses (`prefix-accountIndex` → `inj1…` / `evmos1…`). */
+  private ethSecpAddresses: Map<string, string> = new Map();
   private mnemonic: string = '';
   private prefix: string = 'bze';
 
@@ -323,18 +330,76 @@ export class Keyring {
   }
 
   // Convert an address from one bech32 prefix to another
-  // Works because all Cosmos chains with coinType 118 use the same underlying key
+  // Works because all Cosmos chains with coinType 118 use the same underlying key.
+  // Do NOT use this for ethsecp prefixes (inj/evmos) — those use coin type 60.
   static convertAddress(address: string, newPrefix: string): string {
+    if (isEthSecpCosmosPrefix(newPrefix)) {
+      throw new Error(
+        `Prefix ${newPrefix} uses ethsecp256k1 (coin type 60); use deriveEthSecpAddress instead of convertAddress`
+      );
+    }
     try {
-      const { data } = fromBech32(address);
+      const { prefix: fromPrefix, data } = fromBech32(address);
+      if (isEthSecpCosmosPrefix(fromPrefix)) {
+        throw new Error(
+          `Cannot rewrite ethsecp address ${address} via coin-type-118 convertAddress`
+        );
+      }
       return toBech32(newPrefix, data);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error) throw error;
       throw new Error('Invalid address format');
     }
   }
 
+  private ethSecpCacheKey(prefix: string, accountIndex: number): string {
+    return `${prefix}-${accountIndex}`;
+  }
+
+  /**
+   * Sync lookup for a cached ethsecp bech32 address (Injective / Evmos).
+   * Falls back to rewriting any already-derived EVM 0x address for this index.
+   */
+  getEthSecpAddress(prefix: string, accountIndex: number = 0): string | undefined {
+    const cached = this.ethSecpAddresses.get(this.ethSecpCacheKey(prefix, accountIndex));
+    if (cached) return cached;
+
+    for (const evmAccount of this.evmAccounts.values()) {
+      if (evmAccount.accountIndex === accountIndex && evmAccount.address?.startsWith('0x')) {
+        try {
+          const address = ethHexToBech32(evmAccount.address, prefix);
+          this.ethSecpAddresses.set(this.ethSecpCacheKey(prefix, accountIndex), address);
+          return address;
+        } catch {
+          // continue searching other cached EVM accounts
+        }
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Derive and cache an ethsecp bech32 address from the mnemonic (coin type 60).
+   */
+  async deriveEthSecpAddress(prefix: string, accountIndex: number = 0): Promise<string> {
+    const existing = this.getEthSecpAddress(prefix, accountIndex);
+    if (existing) return existing;
+
+    if (!this.mnemonic) {
+      throw new Error('Mnemonic not available - wallet may need to be unlocked');
+    }
+
+    const address = await deriveEthSecpBech32Address(this.mnemonic, prefix, accountIndex);
+    this.ethSecpAddresses.set(this.ethSecpCacheKey(prefix, accountIndex), address);
+    return address;
+  }
+
   // Get address for a specific chain prefix
   getAddressForChain(accountIndex: number, prefix: string): string | undefined {
+    if (isEthSecpCosmosPrefix(prefix)) {
+      return this.getEthSecpAddress(prefix, accountIndex);
+    }
+
     const account = this.accounts.find((acc) => acc.accountIndex === accountIndex);
     if (!account) return undefined;
 
@@ -942,6 +1007,10 @@ export class Keyring {
       bitcoinAccounts: bitcoinAccountsData,
       evmAccounts: evmAccountsData,
       svmAccounts: svmAccountsData,
+      ethSecpAddresses: Array.from(this.ethSecpAddresses.entries()).map(([key, address]) => ({
+        key,
+        address,
+      })),
       hasMnemonic: !!this.mnemonic,
     };
     return JSON.stringify(data);
@@ -1019,6 +1088,13 @@ export class Keyring {
         this.svmAccounts.set(svmData.accountKey, account);
       }
     }
+
+    this.ethSecpAddresses.clear();
+    if (data.ethSecpAddresses) {
+      for (const entry of data.ethSecpAddresses as Array<{ key: string; address: string }>) {
+        this.ethSecpAddresses.set(entry.key, entry.address);
+      }
+    }
   }
 
   // Set mnemonic (called during unlock to enable Bitcoin derivation)
@@ -1050,6 +1126,7 @@ export class Keyring {
     this.bitcoinAccounts.clear();
     this.evmAccounts.clear();
     this.svmAccounts.clear();
+    this.ethSecpAddresses.clear();
     this.mnemonic = '';
   }
 }

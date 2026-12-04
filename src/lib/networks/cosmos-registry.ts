@@ -209,9 +209,9 @@ export const COSMOS_REGISTRY_CHAINS: CosmosRegistryConfig[] = [
     name: 'Injective',
     chainName: 'injective',
     type: 'cosmos',
-    enabled: false,
+    enabled: true,
     symbol: 'INJ',
-    decimals: 6,
+    decimals: 18,
     coinType: 60,
     // goldenratiostaking.net now 502s. stakeflow.io no longer resolves.
     // Leftover Polkachu RPC/LCD now time out. Leftover official

@@ -23,6 +23,7 @@ Cosmos networks are sourced from the [Cosmos Chain Registry](https://github.com/
 | Osmosis    | osmosis-1   | OSMO   | Enabled |
 | AtomOne    | atomone-1   | ATONE  | Enabled |
 | Cosmos Hub | cosmoshub-4 | ATOM   | Enabled |
+| Injective  | injective-1 | INJ    | Enabled |
 
 [View full list of Cosmos chains](https://github.com/cosmos/chain-registry)
 

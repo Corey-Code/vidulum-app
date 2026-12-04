@@ -76,6 +76,11 @@ const SwapPage: React.FC<SwapPageProps> = ({ onBack }) => {
 
     for (const network of allCosmosNetworks) {
       try {
+        if (network.coinType === 60) {
+          const ethSecp = keyring.getEthSecpAddress(network.bech32Prefix, accountIndex);
+          if (ethSecp) addresses[network.id] = ethSecp;
+          continue;
+        }
         const address = Keyring.convertAddress(selectedAccount.address, network.bech32Prefix);
         addresses[network.id] = address;
       } catch {

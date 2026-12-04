@@ -114,8 +114,28 @@ describe('Supported network catalog', () => {
   });
 
   it('formats the catalog review month', () => {
-    expect(formatCatalogReviewMonth(SUPPORTED_NETWORK_CATALOG_REVIEWED_AT)).toBe('September 2026');
+    expect(formatCatalogReviewMonth(SUPPORTED_NETWORK_CATALOG_REVIEWED_AT)).toBe('December 2026');
   });
+
+  it('advertises Injective as ethsecp Cosmos INJ', () => {
+    const injective = SUPPORTED_NETWORK_CATALOG.find((entry) => entry.id === 'injective-1');
+    expect(injective).toEqual({
+      id: 'injective-1',
+      name: 'Injective',
+      symbol: 'INJ',
+      family: 'cosmos',
+    });
+    const network = networkRegistry.getCosmos('injective-1');
+    expect(network?.enabled).toBe(true);
+    expect(network?.decimals).toBe(18);
+    expect(network?.coinType).toBe(60);
+    expect(network?.bech32Prefix).toBe('inj');
+    expect(network?.feeDenom).toBe('inj');
+    expect(getSupportedNetworkFamilySummary('cosmos')).toMatch(/Injective \(injective-1\)/);
+    expect(getSupportedNetworkFamilySummary('cosmos')).toMatch(/ethsecp256k1/);
+    expect(getSupportedNetworkFamilySummary('cosmos')).toMatch(/1776/);
+  });
+
 
   it('does not advertise disabled SVM clusters', () => {
     const svmIds = getSupportedNetworksByFamily().svm.map((entry) => entry.id);
