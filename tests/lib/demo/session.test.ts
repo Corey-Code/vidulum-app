@@ -10,7 +10,7 @@ import {
   setDemoSession,
   spendDemo,
 } from '@/lib/demo/session';
-import { CTL_DENOM, FMC_DENOM } from '@/lib/bze/denomRewards';
+import { CTL_DENOM, FMC_DENOM, GGE_DENOM } from '@/lib/bze/denomRewards';
 import { VDL_DENOM } from '@/lib/swap/vdlSwapConfig';
 
 describe('demo session', () => {
@@ -45,6 +45,7 @@ describe('demo session', () => {
     expect(rows.find((row) => row.denom === VDL_DENOM)?.amount).toBe('1800000000');
     expect(rows.find((row) => row.denom === CTL_DENOM)?.amount).toBe('950000000');
     expect(rows.find((row) => row.denom === FMC_DENOM)?.amount).toBe('720000000');
+    expect(rows.find((row) => row.denom === GGE_DENOM)?.amount).toBe('640000000');
   });
 
   it('spends and restores a balance without storage', () => {

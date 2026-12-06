@@ -1,7 +1,8 @@
 /**
  * BeeZee DenomReward client — stake a denom to earn prizes from schedules.
  * Product paths: stake VDL→VDL (factory uvdl) and stake CTL→CTL (factory CTL).
- * FMC is a BeeZee factory token with dashboard/Earn catalog parity (no DenomReward pool yet).
+ * FMC and GEEGEE (ticker GGE) are BeeZee factory tokens with dashboard/Earn catalog
+ * parity (no DenomReward pool yet).
  *
  * Proto: https://github.com/bze-alphateam/bze/blob/main/proto/bze/rewards/tx.proto
  * LCD:   https://rest.getbze.com/swagger/swagger.yaml
@@ -22,6 +23,14 @@ export const CTL_DENOM = 'factory/bze1972aqfzdg29ugjln74edx0xvcg4ehvysjptk77/CTL
  * Confirmed via LCD bank denoms_metadata — no DenomReward pool as of discovery.
  */
 export const FMC_DENOM = 'factory/bze1p69yhn073fcz36dctksrf7ekdgjnuy47mel4sh/ufmc';
+
+/**
+ * GEEGEE (ticker GGE) factory denom on BeeZee.
+ * On-chain base is `.../GGE` (6 decimals); LCD/registry name is GEEGEE, symbol GGE.
+ * Confirmed via LCD bank denoms_metadata + cosmos chain-registry beezee assetlist.
+ * No DenomReward pool as of discovery (tradebin GGE/ubze market exists).
+ */
+export const GGE_DENOM = 'factory/bze12gyp30f29zg26nuqrwdhl26ej4q066pt572fhm/GGE';
 
 export type DenomRewardAssetSymbol = 'VDL' | 'CTL';
 

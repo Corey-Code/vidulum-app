@@ -8,6 +8,7 @@ import {
   DENOM_REWARD_MSG_TYPE_URL,
   EXTRA_GAS_FOR_DENOM_EXIT,
   FMC_DENOM,
+  GGE_DENOM,
   VDL_DENOM,
   createClaimDenomRewardsMsg,
   createExitDenomRewardMsg,
@@ -301,6 +302,19 @@ describe('DenomReward client', () => {
       expect(DENOM_REWARD_ASSETS.map((a) => a.symbol)).toEqual(['VDL', 'CTL']);
       expect(getDenomRewardAsset('FMC')).toBeUndefined();
       expect(getDenomRewardAsset(FMC_DENOM)).toBeUndefined();
+    });
+  });
+
+  describe('GGE / GEEGEE factory denom', () => {
+    it('exports the on-chain GGE factory denom', () => {
+      expect(GGE_DENOM).toBe('factory/bze12gyp30f29zg26nuqrwdhl26ej4q066pt572fhm/GGE');
+    });
+
+    it('is not a DenomReward earn asset until a pool exists', () => {
+      expect(DENOM_REWARD_ASSETS.map((a) => a.symbol)).toEqual(['VDL', 'CTL']);
+      expect(getDenomRewardAsset('GGE')).toBeUndefined();
+      expect(getDenomRewardAsset('GEEGEE')).toBeUndefined();
+      expect(getDenomRewardAsset(GGE_DENOM)).toBeUndefined();
     });
   });
 });
