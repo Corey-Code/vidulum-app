@@ -1689,7 +1689,7 @@ const Dashboard: React.FC<DashboardProps> = ({
 
           {/* Network Selector */}
           <Box>
-            <HStack justify="space-between" align="center" mb={3}>
+            <HStack justify="space-between" align="center" mb={2}>
               <HStack spacing={2}>
                 <Text color="gray.400" fontWeight="medium">
                   Network
@@ -1704,86 +1704,109 @@ const Dashboard: React.FC<DashboardProps> = ({
                   onClick={onNetworkManagerOpen}
                 />
               </HStack>
-              <Tabs
-                size="sm"
-                variant="soft-rounded"
-                index={networkTab}
-                onChange={handleNetworkTabChange}
-              >
-                <TabList bg="#141414" borderRadius="full" p={0.5}>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: '#2a2a2a', color: 'white' }}
-                  >
-                    All
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'purple.600', color: 'white' }}
-                  >
-                    Cosmos
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'orange.600', color: 'white' }}
-                  >
-                    UTXO
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'blue.600', color: 'white' }}
-                  >
-                    EVM
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'green.600', color: 'white' }}
-                  >
-                    SVM
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'teal.600', color: 'white' }}
-                  >
-                    Gno
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'cyan.700', color: 'white' }}
-                  >
-                    Ed25519
-                  </Tab>
-                </TabList>
-              </Tabs>
             </HStack>
+            <Tabs
+              size="sm"
+              variant="soft-rounded"
+              index={networkTab}
+              onChange={handleNetworkTabChange}
+              mb={3}
+            >
+              <TabList
+                bg="#141414"
+                borderRadius="full"
+                p={0.5}
+                overflowX="auto"
+                flexWrap="nowrap"
+                maxW="100%"
+                css={{
+                  scrollbarWidth: 'thin',
+                  '&::-webkit-scrollbar': { height: '3px' },
+                  '&::-webkit-scrollbar-thumb': {
+                    background: '#3a3a3a',
+                    borderRadius: '2px',
+                  },
+                }}
+              >
+                <Tab
+                  fontSize="xs"
+                  px={2}
+                  py={1}
+                  borderRadius="full"
+                  color="gray.500"
+                  flexShrink={0}
+                  _selected={{ bg: '#2a2a2a', color: 'white' }}
+                >
+                  All
+                </Tab>
+                <Tab
+                  fontSize="xs"
+                  px={2}
+                  py={1}
+                  borderRadius="full"
+                  color="gray.500"
+                  flexShrink={0}
+                  _selected={{ bg: 'purple.600', color: 'white' }}
+                >
+                  Cosmos
+                </Tab>
+                <Tab
+                  fontSize="xs"
+                  px={2}
+                  py={1}
+                  borderRadius="full"
+                  color="gray.500"
+                  flexShrink={0}
+                  _selected={{ bg: 'orange.600', color: 'white' }}
+                >
+                  UTXO
+                </Tab>
+                <Tab
+                  fontSize="xs"
+                  px={2}
+                  py={1}
+                  borderRadius="full"
+                  color="gray.500"
+                  flexShrink={0}
+                  _selected={{ bg: 'blue.600', color: 'white' }}
+                >
+                  EVM
+                </Tab>
+                <Tab
+                  fontSize="xs"
+                  px={2}
+                  py={1}
+                  borderRadius="full"
+                  color="gray.500"
+                  flexShrink={0}
+                  _selected={{ bg: 'green.600', color: 'white' }}
+                >
+                  SVM
+                </Tab>
+                <Tab
+                  fontSize="xs"
+                  px={2}
+                  py={1}
+                  borderRadius="full"
+                  color="gray.500"
+                  flexShrink={0}
+                  _selected={{ bg: 'teal.600', color: 'white' }}
+                >
+                  Gno
+                </Tab>
+                <Tab
+                  fontSize="xs"
+                  px={2}
+                  py={1}
+                  borderRadius="full"
+                  color="gray.500"
+                  flexShrink={0}
+                  _selected={{ bg: 'cyan.700', color: 'white' }}
+                >
+                  Ed25519
+                </Tab>
+              </TabList>
+            </Tabs>
             <Box position="relative">
               {/* Fade gradient on right edge */}
               <Box

@@ -1238,6 +1238,11 @@ const SendModal: React.FC<SendModalProps> = ({
                     Solana addresses are base58-encoded public keys
                   </FormHelperText>
                 )}
+                {isEd25519 && (
+                  <FormHelperText fontSize="xs" color="gray.600">
+                    Vyrion addresses start with V (Base58Check)
+                  </FormHelperText>
+                )}
               </FormControl>
 
               {/* Amount */}
