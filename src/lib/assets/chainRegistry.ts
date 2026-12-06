@@ -87,6 +87,7 @@ function parseBeeZeeLPToken(denom: string): { symbol: string; name: string } | n
     CTL: 'CTL',
     fmc: 'FMC',
     ufmc: 'FMC',
+    GGE: 'GGE',
   };
 
   const symbol1 = denomToSymbol[assets[0]] || assets[0].toUpperCase();
@@ -428,6 +429,8 @@ const fallbackAssets: Record<string, RegistryAsset[]> = {
       name: 'GEEGEE',
       denom: 'factory/bze12gyp30f29zg26nuqrwdhl26ej4q066pt572fhm/GGE',
       decimals: 6,
+      logoUrl:
+        'https://raw.githubusercontent.com/cosmos/chain-registry/master/beezee/images/gge.png',
     },
     {
       symbol: 'CTL',
