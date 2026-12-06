@@ -59,7 +59,8 @@ const NetworkItem: React.FC<NetworkItemProps> = ({ network, isEnabled, onToggle 
     network.type === 'cosmos' ||
     network.type === 'evm' ||
     network.type === 'svm' ||
-    network.type === 'tm2';
+    network.type === 'tm2' ||
+    network.type === 'ed25519';
 
   // Load assets when expanded based on network type
   useEffect(() => {
@@ -146,7 +147,9 @@ const NetworkItem: React.FC<NetworkItemProps> = ({ network, isEnabled, onToggle 
                       ? 'green'
                       : network.type === 'tm2'
                         ? 'teal'
-                        : 'blue'
+                        : network.type === 'ed25519'
+                          ? 'cyan'
+                          : 'blue'
               }
               fontSize="2xs"
             >
@@ -283,6 +286,7 @@ const NetworkManagerModal: React.FC<NetworkManagerModalProps> = ({
   const evmNetworks = getNetworksByType('evm');
   const svmNetworks = getNetworksByType('svm');
   const tm2Networks = getNetworksByType('tm2');
+  const ed25519Networks = getNetworksByType('ed25519');
 
   const handleToggle = async (networkId: string, enabled: boolean) => {
     await setNetworkEnabled(networkId, enabled);
@@ -348,6 +352,14 @@ const NetworkManagerModal: React.FC<NetworkManagerModalProps> = ({
                 _selected={{ bg: 'teal.600', color: 'white' }}
               >
                 Gno ({getEnabledCount(tm2Networks)}/{tm2Networks.length})
+              </Tab>
+              <Tab
+                fontSize="xs"
+                px={3}
+                borderRadius="full"
+                _selected={{ bg: 'cyan.700', color: 'white' }}
+              >
+                Ed25519 ({getEnabledCount(ed25519Networks)}/{ed25519Networks.length})
               </Tab>
             </TabList>
 
@@ -441,6 +453,26 @@ const NetworkManagerModal: React.FC<NetworkManagerModalProps> = ({
                     </Text>
                   ) : (
                     tm2Networks.map((network) => (
+                      <NetworkItem
+                        key={network.id}
+                        network={network}
+                        isEnabled={isNetworkEnabled(network.id)}
+                        onToggle={(enabled) => handleToggle(network.id, enabled)}
+                      />
+                    ))
+                  )}
+                </VStack>
+              </TabPanel>
+
+              {/* Ed25519 / Vyrion Networks */}
+              <TabPanel p={0}>
+                <VStack spacing={2} align="stretch">
+                  {ed25519Networks.length === 0 ? (
+                    <Text color="gray.500" textAlign="center" py={4}>
+                      No Ed25519 networks available
+                    </Text>
+                  ) : (
+                    ed25519Networks.map((network) => (
                       <NetworkItem
                         key={network.id}
                         network={network}

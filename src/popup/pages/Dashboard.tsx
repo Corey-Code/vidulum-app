@@ -111,6 +111,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     getBitcoinAddress,
     getEvmAddress,
     getSvmAddress,
+    getEd25519Address,
     updateActivity,
     setUtxoAddressStyle,
     utxoAddressStyle,
@@ -177,7 +178,10 @@ const Dashboard: React.FC<DashboardProps> = ({
   // Cache of SVM addresses for all accounts: cosmosAddress -> networkId -> address
   const svmAddressCacheRef = useRef<Map<string, Map<string, string>>>(new Map());
   const [, setSvmAddressCacheTrigger] = useState(0); // Trigger re-render when cache updates
-  // Network tab: 0 = All, 1 = Cosmos, 2 = UTXO, 3 = EVM, 4 = SVM
+  // Cache of Ed25519 (Vyrion) addresses for all accounts
+  const ed25519AddressCacheRef = useRef<Map<string, Map<string, string>>>(new Map());
+  const [, setEd25519AddressCacheTrigger] = useState(0);
+  // Network tab: 0 = All, 1 = Cosmos, 2 = UTXO, 3 = EVM, 4 = SVM, 5 = Gno, 6 = Ed25519
   const [networkTab, setNetworkTab] = useState(0);
 
   const toast = useToast();
@@ -210,6 +214,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   const isEvmSelected = selectedNetworkType === 'evm';
   const isSvmSelected = selectedNetworkType === 'svm';
   const isTm2Selected = selectedNetworkType === 'tm2';
+  const isEd25519Selected = selectedNetworkType === 'ed25519';
   const btcNetwork = isBitcoinSelected ? networkRegistry.getBitcoin(selectedChainId) : undefined;
   const currentUtxoStyle = utxoAddressStyle[selectedChainId] ?? 'vidulum';
   const showUtxoStyleToggle = Boolean(
@@ -234,6 +239,10 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [svmAddress, setSvmAddress] = useState<string>('');
   const [loadingSvmAddress, setLoadingSvmAddress] = useState(false);
 
+  // State for Ed25519 / Vyrion address
+  const [ed25519Address, setEd25519Address] = useState<string>('');
+  const [loadingEd25519Address, setLoadingEd25519Address] = useState(false);
+
   // Clear Bitcoin address display immediately when chain changes to prevent stale address display
   useEffect(() => {
     setBitcoinAddress('');
@@ -242,6 +251,11 @@ const Dashboard: React.FC<DashboardProps> = ({
   // Clear EVM address display immediately when chain changes
   useEffect(() => {
     setEvmAddress('');
+  }, [selectedChainId]);
+
+  // Clear Ed25519 address display immediately when chain changes
+  useEffect(() => {
+    setEd25519Address('');
   }, [selectedChainId]);
 
   // Clear SVM address display immediately when chain changes
@@ -326,6 +340,24 @@ const Dashboard: React.FC<DashboardProps> = ({
         });
     }
   }, [isSvmSelected, selectedChainId, selectedAccount, getSvmAddress]);
+
+  // Derive Ed25519 address when Ed25519 network is selected
+  useEffect(() => {
+    if (isEd25519Selected && selectedAccount) {
+      setLoadingEd25519Address(true);
+      getEd25519Address(selectedChainId)
+        .then((addr) => {
+          setEd25519Address(addr || '');
+        })
+        .catch((err) => {
+          console.error('Failed to get Ed25519 address:', err);
+          setEd25519Address('');
+        })
+        .finally(() => {
+          setLoadingEd25519Address(false);
+        });
+    }
+  }, [isEd25519Selected, selectedChainId, selectedAccount, getEd25519Address]);
 
   // Derive Bitcoin addresses for all accounts when Bitcoin network is selected
   useEffect(() => {
@@ -489,6 +521,54 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [isSvmSelected, selectedChainId, accounts, getSvmAddress]);
 
+  // Derive Ed25519 addresses for all accounts when Ed25519 network is selected
+  useEffect(() => {
+    if (isEd25519Selected && accounts.length > 0) {
+      const deriveAllEd25519Addresses = async () => {
+        const addressesToDerive: Array<{ account: (typeof accounts)[0]; cosmosAddress: string }> =
+          [];
+
+        for (const account of accounts) {
+          const accountCache = ed25519AddressCacheRef.current.get(account.address);
+          if (!accountCache?.has(selectedChainId)) {
+            addressesToDerive.push({ account, cosmosAddress: account.address });
+          }
+        }
+
+        if (addressesToDerive.length > 0) {
+          const derivedAddresses = new Map<string, string>();
+          for (const { account, cosmosAddress } of addressesToDerive) {
+            try {
+              const addr = await getEd25519Address(
+                selectedChainId,
+                account.accountIndex,
+                cosmosAddress
+              );
+              if (addr) {
+                derivedAddresses.set(cosmosAddress, addr);
+              }
+            } catch (err) {
+              console.error(`Failed to derive Ed25519 address for account ${cosmosAddress}:`, err);
+            }
+          }
+
+          if (derivedAddresses.size > 0) {
+            for (const [cosmosAddress, address] of derivedAddresses) {
+              const accountCache = ed25519AddressCacheRef.current.get(cosmosAddress);
+              const updatedAccountCache = accountCache
+                ? new Map(accountCache)
+                : new Map<string, string>();
+              updatedAccountCache.set(selectedChainId, address);
+              ed25519AddressCacheRef.current.set(cosmosAddress, updatedAccountCache);
+            }
+            setEd25519AddressCacheTrigger((prev) => prev + 1);
+          }
+        }
+      };
+      deriveAllEd25519Addresses();
+    }
+  }, [isEd25519Selected, selectedChainId, accounts, getEd25519Address]);
+
   // Token config with colors and mock prices
   // Load chain assets from registry when chain changes
   useEffect(() => {
@@ -628,6 +708,12 @@ const Dashboard: React.FC<DashboardProps> = ({
       return svmAddress || 'Deriving address...';
     }
 
+    // For Ed25519 / Vyrion
+    if (isEd25519Selected) {
+      if (loadingEd25519Address) return 'Loading...';
+      return ed25519Address || 'Deriving address...';
+    }
+
     return selectedAccount.address;
   };
 
@@ -635,7 +721,13 @@ const Dashboard: React.FC<DashboardProps> = ({
   const getAccountChainAddress = (account: { address: string; accountIndex?: number }) => {
     if (isDemo) {
       const index = account.accountIndex ?? 0;
-      if (isBitcoinSelected || isEvmSelected || isSvmSelected || isTm2Selected) {
+      if (
+        isBitcoinSelected ||
+        isEvmSelected ||
+        isSvmSelected ||
+        isTm2Selected ||
+        isEd25519Selected
+      ) {
         return demoChainAddress(selectedChainId, index);
       }
       return demoAddressForPrefix(selectedChain.prefix || 'bze', index);
@@ -658,6 +750,12 @@ const Dashboard: React.FC<DashboardProps> = ({
     // For SVM, use cached derived address (keyed by cosmos address)
     if (isSvmSelected) {
       const accountCache = svmAddressCacheRef.current.get(account.address);
+      const cachedAddr = accountCache?.get(selectedChainId);
+      return cachedAddr || 'Deriving...';
+    }
+
+    if (isEd25519Selected) {
+      const accountCache = ed25519AddressCacheRef.current.get(account.address);
       const cachedAddr = accountCache?.get(selectedChainId);
       return cachedAddr || 'Deriving...';
     }
@@ -755,6 +853,11 @@ const Dashboard: React.FC<DashboardProps> = ({
       if (tm2Network) {
         selectChain(tm2Network.id);
       }
+    } else if (tabIndex === 6) {
+      const edNetwork = enabledUIChains.find((n) => n.type === 'ed25519');
+      if (edNetwork) {
+        selectChain(edNetwork.id);
+      }
     }
     // All tab (0) - keep current selection
   };
@@ -778,6 +881,9 @@ const Dashboard: React.FC<DashboardProps> = ({
       }
       if (isSvmSelected && !svmAddress) {
         return; // Wait for SVM address to be derived
+      }
+      if (isEd25519Selected && !ed25519Address) {
+        return;
       }
 
       loadBalance();
@@ -803,9 +909,11 @@ const Dashboard: React.FC<DashboardProps> = ({
     isEvmSelected,
     isSvmSelected,
     isTm2Selected,
+    isEd25519Selected,
     bitcoinAddress,
     evmAddress,
     svmAddress,
+    ed25519Address,
   ]);
 
   const loadBalance = async () => {
@@ -1663,6 +1771,16 @@ const Dashboard: React.FC<DashboardProps> = ({
                   >
                     Gno
                   </Tab>
+                  <Tab
+                    fontSize="xs"
+                    px={2}
+                    py={1}
+                    borderRadius="full"
+                    color="gray.500"
+                    _selected={{ bg: 'cyan.700', color: 'white' }}
+                  >
+                    Ed25519
+                  </Tab>
                 </TabList>
               </Tabs>
             </HStack>
@@ -1718,6 +1836,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                       if (networkTab === 3) return network.type === 'evm'; // EVM only
                       if (networkTab === 4) return network.type === 'svm'; // SVM only
                       if (networkTab === 5) return network.type === 'tm2'; // Gno.land / tm2
+                      if (networkTab === 6) return network.type === 'ed25519';
                       return true;
                     })
                     .map((network) => {
@@ -1726,6 +1845,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                       const isEvm = network.type === 'evm';
                       const isSvm = network.type === 'svm';
                       const isTm2 = network.type === 'tm2';
+                      const isEd25519 = network.type === 'ed25519';
                       const borderActiveColor = isBitcoin
                         ? 'orange.500'
                         : isEvm
@@ -1734,7 +1854,9 @@ const Dashboard: React.FC<DashboardProps> = ({
                             ? 'green.500'
                             : isTm2
                               ? 'teal.500'
-                              : 'cyan.500';
+                              : isEd25519
+                                ? 'cyan.600'
+                                : 'cyan.500';
                       const borderHoverColor = isBitcoin
                         ? 'orange.400'
                         : isEvm
@@ -1743,7 +1865,9 @@ const Dashboard: React.FC<DashboardProps> = ({
                             ? 'green.400'
                             : isTm2
                               ? 'teal.400'
-                              : 'cyan.400';
+                              : isEd25519
+                                ? 'cyan.500'
+                                : 'cyan.400';
                       return (
                         <Button
                           key={network.id}
@@ -2343,6 +2467,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         bitcoinAddress={bitcoinAddress}
         evmAddress={evmAddress}
         svmAddress={svmAddress}
+        ed25519Address={ed25519Address}
       />
 
       {/* Swap Modal */}

@@ -9,7 +9,7 @@
 
 export { DEPRECATED_SVM_ENDPOINT_HOSTS } from './svm-endpoints';
 
-export type SupportedNetworkFamily = 'cosmos' | 'utxo' | 'evm' | 'svm' | 'tm2';
+export type SupportedNetworkFamily = 'cosmos' | 'utxo' | 'evm' | 'svm' | 'tm2' | 'ed25519';
 
 export interface SupportedNetworkEntry {
   id: string;
@@ -18,7 +18,7 @@ export interface SupportedNetworkEntry {
   family: SupportedNetworkFamily;
 }
 
-export const SUPPORTED_NETWORK_CATALOG_REVIEWED_AT = '2026-12-03';
+export const SUPPORTED_NETWORK_CATALOG_REVIEWED_AT = '2026-12-06';
 
 export const SUPPORTED_NETWORK_CATALOG: readonly SupportedNetworkEntry[] = [
   { id: 'beezee-1', name: 'BeeZee', symbol: 'BZE', family: 'cosmos' },
@@ -47,6 +47,8 @@ export const SUPPORTED_NETWORK_CATALOG: readonly SupportedNetworkEntry[] = [
   { id: 'solana-mainnet', name: 'Solana', symbol: 'SOL', family: 'svm' },
 
   { id: 'gnoland-1', name: 'Gno.land', symbol: 'GNOT', family: 'tm2' },
+
+  { id: 'vyrion-mainnet', name: 'Vyrion', symbol: 'VYRN', family: 'ed25519' },
 ];
 
 export function getSupportedNetworkFamilyLabel(family: SupportedNetworkFamily): string {
@@ -61,6 +63,8 @@ export function getSupportedNetworkFamilyLabel(family: SupportedNetworkFamily): 
       return 'Solana (SVM)';
     case 'tm2':
       return 'Tendermint2 (Gno.land)';
+    case 'ed25519':
+      return 'Ed25519 (account)';
     default: {
       const _exhaustive: never = family;
       return _exhaustive;
@@ -80,6 +84,8 @@ export function getSupportedNetworkFamilySummary(family: SupportedNetworkFamily)
       return 'Solana mainnet balances load through current public RPCs (official Solana and PublicNode). Explorer links use SolanaFM after leftover explorer.solana.com started returning a Vercel Security Checkpoint 429. Retired or key-gated hosts such as Ankr public RPC and Solana dRPC were removed.';
     case 'tm2':
       return 'Gno.land mainnet shows g1 addresses (BIP44 coin type 118), loads ugnot/GNOT balances via Tendermint ABCI bank/balances on rpc.gno.land, and sends GNOT with tm2 amino `/bank.MsgSend` (fees in ugnot). Explorer links use GnoScan.';
+    case 'ed25519':
+      return 'Vyrion mainnet shows V… addresses (Base58Check version 70), loads VYRN balances and next_nonce via https://vyrionnet.com/api/v1, and sends account+nonce Ed25519 transfers (POST /tx). BIP44 coin type is provisional (chain_id 1448694321) until Vyrion publishes SLIP-44; official vyriond uses a non-BIP39 32-byte seed. Explorer links use vyrionnet.com.';
     default: {
       const _exhaustive: never = family;
       return _exhaustive;
@@ -91,7 +97,7 @@ export function getSupportedNetworksByFamily(): Record<
   SupportedNetworkFamily,
   SupportedNetworkEntry[]
 > {
-  const families: SupportedNetworkFamily[] = ['cosmos', 'utxo', 'evm', 'svm', 'tm2'];
+  const families: SupportedNetworkFamily[] = ['cosmos', 'utxo', 'evm', 'svm', 'tm2', 'ed25519'];
   return families.reduce(
     (grouped, family) => {
       grouped[family] = SUPPORTED_NETWORK_CATALOG.filter((entry) => entry.family === family);
@@ -103,6 +109,7 @@ export function getSupportedNetworksByFamily(): Record<
       evm: [],
       svm: [],
       tm2: [],
+      ed25519: [],
     } as Record<SupportedNetworkFamily, SupportedNetworkEntry[]>
   );
 }

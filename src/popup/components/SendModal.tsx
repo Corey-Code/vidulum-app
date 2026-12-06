@@ -41,6 +41,8 @@ import { getEvmClient, formatEther } from '@/lib/evm/client';
 import { estimateTm2SendFee, isValidTm2Address, sendTm2Tokens } from '@/lib/tm2';
 import { estimateSolanaSendFee, sendSolTokens } from '@/lib/solana';
 import { isValidSolanaAddress } from '@/lib/crypto/solana';
+import { estimateEd25519SendFee, sendEd25519Tokens } from '@/lib/ed25519';
+import { isValidVyrionAddress } from '@/lib/crypto/ed25519';
 import { NetworkType, networkRegistry } from '@/lib/networks';
 import type { SendFlow } from '@/types/flows';
 
@@ -54,6 +56,7 @@ interface SendModalProps {
   bitcoinAddress?: string;
   evmAddress?: string;
   svmAddress?: string;
+  ed25519Address?: string;
 }
 
 const SendModal: React.FC<SendModalProps> = ({
@@ -66,6 +69,7 @@ const SendModal: React.FC<SendModalProps> = ({
   bitcoinAddress = '',
   evmAddress = '',
   svmAddress = '',
+  ed25519Address = '',
 }) => {
   const { selectedAccount, sendTokens, getAddressForChain, utxoAddressStyle } = useWalletStore();
   const { getBalance, fetchBalance } = useChainStore();
@@ -93,6 +97,7 @@ const SendModal: React.FC<SendModalProps> = ({
   const isEvm = networkType === 'evm';
   const isTm2 = networkType === 'tm2';
   const isSvm = networkType === 'svm';
+  const isEd25519 = networkType === 'ed25519';
   const networkConfig = networkRegistry.get(chainId);
   const addressPrefix =
     chainConfig?.bech32Config.bech32PrefixAccAddr ||
@@ -103,6 +108,7 @@ const SendModal: React.FC<SendModalProps> = ({
   const getAddressPlaceholder = (): string => {
     if (isEvm) return '0x...';
     if (isSvm) return 'Base58 address (e.g. 7EqQd...)';
+    if (isEd25519) return 'V...';
     if (isTm2) return `${addressPrefix}1...`;
     if (!isBitcoin) return `${addressPrefix}1...`; // Cosmos
 
@@ -139,9 +145,20 @@ const SendModal: React.FC<SendModalProps> = ({
   const addressPlaceholder = getAddressPlaceholder();
   const nativeSymbol =
     networkConfig?.symbol ||
-    (isBitcoin ? 'BTC' : isEvm ? 'ETH' : isSvm ? 'SOL' : isTm2 ? 'GNOT' : 'BZE');
+    (isBitcoin
+      ? 'BTC'
+      : isEvm
+        ? 'ETH'
+        : isSvm
+          ? 'SOL'
+          : isTm2
+            ? 'GNOT'
+            : isEd25519
+              ? 'VYRN'
+              : 'BZE');
   const nativeDecimals =
-    networkConfig?.decimals || (isBitcoin ? 8 : isEvm ? 18 : isSvm ? 9 : 6);
+    networkConfig?.decimals ||
+    (isBitcoin || isEd25519 ? 8 : isEvm ? 18 : isSvm ? 9 : 6);
 
   // Get the correct address for this chain
   const chainAddress = isBitcoin
@@ -150,7 +167,9 @@ const SendModal: React.FC<SendModalProps> = ({
       ? evmAddress
       : isSvm
         ? svmAddress
-        : getAddressForChain(addressPrefix) || '';
+        : isEd25519
+          ? ed25519Address
+          : getAddressForChain(addressPrefix) || '';
 
   // Get current balance for this chain
   const balance = chainAddress ? getBalance(chainId, chainAddress) : undefined;
@@ -290,10 +309,43 @@ const SendModal: React.FC<SendModalProps> = ({
     });
   }, [isSvm, isOpen, chainId]);
 
+  // Estimate Vyrion transfer fee
+  useEffect(() => {
+    if (!isEd25519 || !isOpen) return;
+    let cancelled = false;
+    const loadFee = async () => {
+      setFlow({ step: 'input', busy: 'fee' });
+      try {
+        const estimate = await estimateEd25519SendFee(chainId);
+        if (!cancelled) {
+          setEstimatedFee({
+            amount: estimate.amount,
+            denom: estimate.denom,
+            formatted: estimate.formatted,
+          });
+        }
+      } catch {
+        if (!cancelled && !estimatedFee) {
+          setEstimatedFee({
+            amount: '1490',
+            denom: 'vyrn',
+            formatted: '~0.00001490 VYRN',
+          });
+        }
+      } finally {
+        if (!cancelled) setFlow({ step: 'input' });
+      }
+    };
+    loadFee();
+    return () => {
+      cancelled = true;
+    };
+  }, [isEd25519, isOpen, chainId]);
+
   // Simulate fee when form fields change (Cosmos only)
   useEffect(() => {
-    // Skip for Bitcoin, EVM, tm2, and SVM (dedicated fee estimates above)
-    if (isBitcoin || isEvm || isTm2 || isSvm) return;
+    // Skip for Bitcoin, EVM, tm2, SVM, and Ed25519 (dedicated fee estimates above)
+    if (isBitcoin || isEvm || isTm2 || isSvm || isEd25519) return;
 
     const simulateFee = async () => {
       if (!chainConfig?.rest || !chainAddress || !recipient || !amount || !selectedDenom) {
@@ -428,6 +480,13 @@ const SendModal: React.FC<SendModalProps> = ({
       );
       return [{ denom: nativeDenom, amount: nativeBalance?.amount || '0' }];
     }
+    if (isEd25519) {
+      const nativeDenom = registryAssets.length > 0 ? registryAssets[0].denom : 'vyrn';
+      const nativeBalance = balance?.find(
+        (b) => b.denom === nativeDenom || b.denom === 'vyrn'
+      );
+      return [{ denom: nativeDenom, amount: nativeBalance?.amount || '0' }];
+    }
     // Cosmos: filter to tokens with balance > 0
     return balance?.filter((b) => parseInt(b.amount) > 0) || [];
   })();
@@ -465,8 +524,8 @@ const SendModal: React.FC<SendModalProps> = ({
       selectedDenom === 'wei' ||
       selectedDenom === 'lamports'
     ) {
-      if (isBitcoin || isEvm || isTm2 || isSvm) {
-        // Use first registry asset denom for UTXO/EVM/tm2/SVM chains
+      if (isBitcoin || isEvm || isTm2 || isSvm || isEd25519) {
+        // Use first registry asset denom for UTXO/EVM/tm2/SVM/Ed25519 chains
         if (registryAssets.length > 0) {
           setSelectedDenom(registryAssets[0].denom);
         } else if (tokensWithBalance.length > 0) {
@@ -476,7 +535,7 @@ const SendModal: React.FC<SendModalProps> = ({
         setSelectedDenom(tokensWithBalance[0].denom);
       }
     }
-  }, [tokensWithBalance, selectedDenom, isBitcoin, isEvm, isTm2, isSvm, registryAssets]);
+  }, [tokensWithBalance, selectedDenom, isBitcoin, isEvm, isTm2, isSvm, isEd25519, registryAssets]);
 
   const validateAddress = (address: string): boolean => {
     if (isDemoSession() && address.trim().length > 0) return true;
@@ -492,6 +551,11 @@ const SendModal: React.FC<SendModalProps> = ({
     }
     if (isTm2) {
       return isValidTm2Address(address, addressPrefix);
+    }
+    if (isEd25519) {
+      const version =
+        networkConfig?.type === 'ed25519' ? networkConfig.addrVersion : 70;
+      return isValidVyrionAddress(address, version);
     }
     return address.startsWith(addressPrefix) && address.length >= 39;
   };
@@ -598,6 +662,15 @@ const SendModal: React.FC<SendModalProps> = ({
       return;
     }
 
+    if (isEd25519) {
+      const feeReserve = estimatedFee
+        ? parseInt(estimatedFee.amount) / Math.pow(10, nativeDecimals)
+        : 0.0000149;
+      const maxAmount = Math.max(0, availableBalance - feeReserve);
+      setAmount(maxAmount.toFixed(8));
+      return;
+    }
+
     // Cosmos: Leave some for fees if sending native token
     const feeDenom = chainConfig?.feeCurrencies[0]?.coinMinimalDenom || 'ubze';
     // Use estimated fee or default to 0.001 (1000 ubze)
@@ -635,7 +708,9 @@ const SendModal: React.FC<SendModalProps> = ({
             ? 'Enter a valid Ethereum address (0x...)'
             : isSvm
               ? 'Enter a valid Solana base58 address'
-              : `Address must start with "${addressPrefix}"`,
+              : isEd25519
+                ? 'Enter a valid Vyrion address (V…)'
+                : `Address must start with "${addressPrefix}"`,
         status: 'error',
         duration: 3000,
       });
@@ -652,7 +727,7 @@ const SendModal: React.FC<SendModalProps> = ({
     }
 
     // Check if user has enough for amount + fees
-    if (isBitcoin || isEvm || isTm2 || isSvm) {
+    if (isBitcoin || isEvm || isTm2 || isSvm || isEd25519) {
       const amountValue = parseFloat(amount);
       const feeValue = estimatedFee
         ? parseInt(estimatedFee.amount) / Math.pow(10, nativeDecimals)
@@ -660,7 +735,9 @@ const SendModal: React.FC<SendModalProps> = ({
           ? 0.1
           : isSvm
             ? 0.000005
-            : 0.0001;
+            : isEd25519
+              ? 0.0000149
+              : 0.0001;
       const totalNeeded = amountValue + feeValue;
       const precision = isSvm ? 9 : 8;
 
@@ -909,6 +986,60 @@ const SendModal: React.FC<SendModalProps> = ({
         return;
       }
 
+      if (isEd25519) {
+        const { keyring, lock } = useWalletStore.getState();
+        if (!keyring) {
+          throw new Error('Wallet not initialized');
+        }
+        if (!keyring.hasMnemonic()) {
+          toast({
+            title: 'Re-authentication Required',
+            description:
+              'Please lock and unlock your wallet to enable Vyrion transaction signing.',
+            status: 'warning',
+            duration: 7000,
+          });
+          await lock();
+          onClose();
+          return;
+        }
+
+        const accountIndex = selectedAccount?.accountIndex ?? 0;
+        const privateKey = await keyring.getEd25519PrivateKey(chainId, accountIndex);
+        const publicKey = await keyring.getEd25519PublicKey(chainId, accountIndex);
+        if (!privateKey || privateKey.length === 0 || !publicKey || publicKey.length === 0) {
+          throw new Error(
+            'Failed to derive Vyrion keys. Please try unlocking your wallet again.'
+          );
+        }
+
+        const amountInUnits = Math.floor(
+          parseFloat(amount) * Math.pow(10, selectedToken.decimals)
+        ).toString();
+
+        const txHash = await sendEd25519Tokens({
+          privateKey,
+          publicKey,
+          networkId: chainId,
+          toAddress: recipient,
+          amount: amountInUnits,
+          fee: estimatedFee?.amount,
+          memo: memo || undefined,
+        });
+
+        toast({
+          title: 'Transaction sent!',
+          description: `TX: ${txHash.slice(0, 16)}...`,
+          status: 'success',
+          duration: 5000,
+        });
+
+        await fetchBalance(chainId, chainAddress);
+        onSuccess?.();
+        onClose();
+        return;
+      }
+
       // Convert amount to smallest unit
       const amountInSmallestUnit = Math.floor(
         parseFloat(amount) * Math.pow(10, selectedToken.decimals)
@@ -957,7 +1088,9 @@ const SendModal: React.FC<SendModalProps> = ({
         ? estimatedFee?.formatted || `~0.000005 ${nativeSymbol} (5000 lamports)`
         : isTm2
           ? estimatedFee?.formatted || `~0.1000 ${nativeSymbol}`
-          : estimatedFee?.formatted || `~0.001 ${feeToken?.coinDenom || 'BZE'}`;
+          : isEd25519
+            ? estimatedFee?.formatted || `~0.00001490 ${nativeSymbol}`
+            : estimatedFee?.formatted || `~0.001 ${feeToken?.coinDenom || 'BZE'}`;
 
   return (
     <Modal isOpen={isOpen} onClose={onClose} isCentered size="md">
@@ -985,6 +1118,11 @@ const SendModal: React.FC<SendModalProps> = ({
             )}
             {isSvm && (
               <Badge colorScheme="purple" fontSize="xs">
+                {nativeSymbol}
+              </Badge>
+            )}
+            {isEd25519 && (
+              <Badge colorScheme="cyan" fontSize="xs">
                 {nativeSymbol}
               </Badge>
             )}
@@ -1332,7 +1470,9 @@ const SendModal: React.FC<SendModalProps> = ({
                 isLoading={loading}
                 loadingText="Sending..."
               >
-                {isBitcoin || isEvm || isSvm ? `Send ${nativeSymbol}` : 'Confirm & Send'}
+                {isBitcoin || isEvm || isSvm || isEd25519
+                  ? `Send ${nativeSymbol}`
+                  : 'Confirm & Send'}
               </Button>
             </HStack>
           )}

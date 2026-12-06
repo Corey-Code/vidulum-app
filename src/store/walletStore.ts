@@ -6,6 +6,7 @@ import {
   BitcoinKeyringAccount,
   EvmKeyringAccount,
   SvmKeyringAccount,
+  Ed25519KeyringAccount,
 } from '@/lib/crypto/keyring';
 import { EncryptedStorage } from '@/lib/storage/encrypted-storage';
 import { MnemonicManager } from '@/lib/crypto/mnemonic';
@@ -117,6 +118,7 @@ async function preDeriveAllAccounts(keyring: Keyring): Promise<void> {
   const bitcoinNetworks = networkRegistry.getEnabledByType('bitcoin');
   const evmNetworks = networkRegistry.getEnabledByType('evm');
   const svmNetworks = networkRegistry.getEnabledByType('svm');
+  const ed25519Networks = networkRegistry.getEnabledByType('ed25519');
   const ethSecpCosmosNetworks = networkRegistry
     .getEnabledByType('cosmos')
     .filter((network) => isEthSecpCosmosNetwork(network));
@@ -173,6 +175,17 @@ async function preDeriveAllAccounts(keyring: Keyring): Promise<void> {
 
       try {
         await keyring.deriveSvmAccount(network.id, network.cluster, accountIndex);
+      } catch (error) {
+        console.warn(`Could not derive ${network.id} address for account ${accountIndex}:`, error);
+      }
+    }
+
+    // Derive all Ed25519 (Vyrion) addresses
+    for (const network of ed25519Networks) {
+      if (keyring.getEd25519Address(network.id, accountIndex)) continue;
+
+      try {
+        await keyring.deriveEd25519Account(network.id, accountIndex);
       } catch (error) {
         console.warn(`Could not derive ${network.id} address for account ${accountIndex}:`, error);
       }
@@ -328,6 +341,17 @@ interface WalletState {
     cosmosAddress?: string
   ) => Promise<string | null>;
   deriveSvmAccount: (networkId: string, accountIndex?: number) => Promise<SvmKeyringAccount | null>;
+
+  // Ed25519 (Vyrion)-specific methods
+  getEd25519Address: (
+    networkId: string,
+    accountIndex?: number,
+    cosmosAddress?: string
+  ) => Promise<string | null>;
+  deriveEd25519Account: (
+    networkId: string,
+    accountIndex?: number
+  ) => Promise<Ed25519KeyringAccount | null>;
 }
 
 export const useWalletStore = create<WalletState>((set, get) => ({
@@ -1994,6 +2018,67 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       return account;
     } catch (error) {
       console.error('Failed to derive SVM account:', error);
+      return null;
+    }
+  },
+
+  getEd25519Address: async (networkId: string, accountIndex?: number, cosmosAddress?: string) => {
+    if (get().isDemo) return demoChainAddress(networkId, accountIndex);
+    const { keyring, selectedAccount, accounts, updateSession } = get();
+    if (!keyring) return null;
+
+    const targetCosmosAddress = cosmosAddress ?? selectedAccount?.address;
+    const targetAccount = accounts.find((acc) => acc.address === targetCosmosAddress);
+    const isImportedAccount = targetAccount?.id?.startsWith('imported-');
+
+    if (isImportedAccount && targetCosmosAddress) {
+      const derivedAddresses =
+        await EncryptedStorage.getImportedAccountDerivedAddresses(targetCosmosAddress);
+      if (derivedAddresses?.ed25519?.[networkId]) {
+        return derivedAddresses.ed25519[networkId];
+      }
+      console.warn(`No pre-derived Ed25519 address for imported account on ${networkId}`);
+      return null;
+    }
+
+    const idx = accountIndex ?? selectedAccount?.accountIndex ?? 0;
+    let edAccount = keyring.getEd25519Account(networkId, idx);
+
+    if (edAccount?.address) {
+      return edAccount.address;
+    }
+
+    if (keyring.hasMnemonic()) {
+      const network = networkRegistry.getEd25519(networkId);
+      if (!network) return null;
+
+      try {
+        edAccount = await keyring.deriveEd25519Account(networkId, idx);
+        await updateSession();
+      } catch (error) {
+        console.error('Failed to derive Ed25519 address:', error);
+        return null;
+      }
+    }
+
+    return edAccount?.address || null;
+  },
+
+  deriveEd25519Account: async (networkId: string, accountIndex?: number) => {
+    const { keyring, selectedAccount, updateSession } = get();
+    if (!keyring) return null;
+
+    const network = networkRegistry.getEd25519(networkId);
+    if (!network) return null;
+
+    const idx = accountIndex ?? selectedAccount?.accountIndex ?? 0;
+
+    try {
+      const account = await keyring.deriveEd25519Account(networkId, idx);
+      await updateSession();
+      return account;
+    } catch (error) {
+      console.error('Failed to derive Ed25519 account:', error);
       return null;
     }
   },

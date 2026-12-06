@@ -24,6 +24,7 @@ interface ImportedAccount {
     bitcoin?: Record<string, string>; // networkId -> address
     evm?: Record<string, string>; // networkId -> address
     svm?: Record<string, string>; // networkId -> address
+    ed25519?: Record<string, string>; // networkId -> address
   };
 }
 
@@ -308,6 +309,7 @@ export class EncryptedStorage {
       bitcoin?: Record<string, string>;
       evm?: Record<string, string>;
       svm?: Record<string, string>;
+      ed25519?: Record<string, string>;
     }
   ): Promise<void> {
     const result = await browser.storage.local.get(this.WALLET_KEY);
@@ -396,6 +398,7 @@ export class EncryptedStorage {
     bitcoin?: Record<string, string>;
     evm?: Record<string, string>;
     svm?: Record<string, string>;
+    ed25519?: Record<string, string>;
   } | null> {
     const result = await browser.storage.local.get(this.WALLET_KEY);
     const wallet = result[this.WALLET_KEY] as StoredWallet | LegacyStoredWallet | undefined;
@@ -452,6 +455,7 @@ export class EncryptedStorage {
       bitcoin?: Record<string, string>;
       evm?: Record<string, string>;
       svm?: Record<string, string>;
+      ed25519?: Record<string, string>;
     },
     sourceAddress: string
   ): Promise<void> {
