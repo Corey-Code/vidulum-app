@@ -53,12 +53,20 @@ const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     align="center"
     justify="flex-start"
     bg="linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%)"
-    pt={{ base: 0, md: 8 }}
+    pt={{ base: 3, md: 8 }}
     px={{ base: 0, md: 6 }}
     pb={{ base: 0, md: 6 }}
   >
-    {/* Social Links */}
-    <HStack spacing={4} mb={4} display={{ base: 'none', md: 'flex' }}>
+    {/* Social + legal links */}
+    <HStack
+      spacing={{ base: 3, md: 4 }}
+      mb={{ base: 3, md: 4 }}
+      px={{ base: 3, md: 0 }}
+      flexWrap="wrap"
+      justify="center"
+      fontSize={{ base: 'sm', md: 'md' }}
+      flexShrink={0}
+    >
       <Link
         href="https://github.com/corey-code/vidulum-app"
         isExternal
@@ -79,6 +87,26 @@ const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
       >
         <XIcon boxSize={6} />
       </Link>
+      <Link
+        href="https://github.com/Corey-Code/vidulum-app/blob/develop/TERMS_OF_USE.md"
+        isExternal
+        color="white"
+        opacity={0.7}
+        _hover={{ opacity: 1, textDecoration: 'underline' }}
+        fontWeight="medium"
+      >
+        Terms of Use
+      </Link>
+      <Link
+        href="https://github.com/Corey-Code/vidulum-app/blob/develop/PRIVACY_POLICY.md"
+        isExternal
+        color="white"
+        opacity={0.7}
+        _hover={{ opacity: 1, textDecoration: 'underline' }}
+        fontWeight="medium"
+      >
+        Privacy Policy
+      </Link>
     </HStack>
 
     {/* App Card */}
@@ -86,8 +114,9 @@ const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
       direction="column"
       w="100%"
       maxW="400px"
-      minH={{ base: '100vh', md: '700px' }}
-      maxH={{ base: '100vh', md: '85vh' }}
+      flex="1"
+      minH={{ base: 0, md: '700px' }}
+      maxH={{ base: 'none', md: '85vh' }}
       overflow="auto"
       borderRadius={{ base: 0, md: 'xl' }}
       boxShadow={{ base: 'none', md: '0 25px 50px -12px rgba(0, 0, 0, 0.6)' }}
