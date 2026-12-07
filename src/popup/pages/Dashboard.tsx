@@ -57,6 +57,7 @@ import SendModal from '../components/SendModal';
 import SwapModal from '../components/SwapModal';
 import NetworkManagerModal from '../components/NetworkManagerModal';
 import IBCTransferModal from '../components/IBCTransferModal';
+import { HorizontalScrollStrip } from '../components/HorizontalScrollStrip';
 import { useNetworkStore } from '@/store/networkStore';
 import { fetchIBCConnections, IBCChannel } from '@/lib/cosmos/ibc-connections';
 import { VDL_SWAP_TITLE } from '@/lib/swap/vdlSwapConfig';
@@ -994,9 +995,9 @@ const Dashboard: React.FC<DashboardProps> = ({
       color="white"
       position="relative"
     >
-      {/* Scrollable Content */}
-      <Box flex={1} overflowY="auto" px={5} py={5} pb={14}>
-        <VStack spacing={5} align="stretch">
+      {/* Scrollable Content — vertical only; never shift the card sideways */}
+      <Box flex={1} overflowY="auto" overflowX="hidden" px={5} py={5} pb={14}>
+        <VStack spacing={5} align="stretch" maxW="100%" overflowX="hidden">
           {/* Buy / Sell VDL */}
           <Button
             flex={1}
@@ -1688,7 +1689,7 @@ const Dashboard: React.FC<DashboardProps> = ({
           <Divider borderColor="#2a2a2a" />
 
           {/* Network Selector */}
-          <Box>
+          <Box maxW="100%" overflowX="hidden">
             <HStack justify="space-between" align="center" mb={2}>
               <HStack spacing={2}>
                 <Text color="gray.400" fontWeight="medium">
@@ -1705,143 +1706,106 @@ const Dashboard: React.FC<DashboardProps> = ({
                 />
               </HStack>
             </HStack>
-            <Tabs
-              size="sm"
-              variant="soft-rounded"
-              index={networkTab}
-              onChange={handleNetworkTabChange}
-              mb={3}
-            >
-              <TabList
-                bg="#141414"
-                borderRadius="full"
-                p={0.5}
-                overflowX="auto"
-                flexWrap="nowrap"
-                maxW="100%"
-                css={{
-                  scrollbarWidth: 'thin',
-                  '&::-webkit-scrollbar': { height: '3px' },
-                  '&::-webkit-scrollbar-thumb': {
-                    background: '#3a3a3a',
-                    borderRadius: '2px',
-                  },
-                }}
+            <Box mb={3} maxW="100%" overflowX="hidden">
+              <Tabs
+                size="sm"
+                variant="soft-rounded"
+                index={networkTab}
+                onChange={handleNetworkTabChange}
               >
-                <Tab
-                  fontSize="xs"
-                  px={2}
-                  py={1}
-                  borderRadius="full"
-                  color="gray.500"
-                  flexShrink={0}
-                  _selected={{ bg: '#2a2a2a', color: 'white' }}
-                >
-                  All
-                </Tab>
-                <Tab
-                  fontSize="xs"
-                  px={2}
-                  py={1}
-                  borderRadius="full"
-                  color="gray.500"
-                  flexShrink={0}
-                  _selected={{ bg: 'purple.600', color: 'white' }}
-                >
-                  Cosmos
-                </Tab>
-                <Tab
-                  fontSize="xs"
-                  px={2}
-                  py={1}
-                  borderRadius="full"
-                  color="gray.500"
-                  flexShrink={0}
-                  _selected={{ bg: 'orange.600', color: 'white' }}
-                >
-                  UTXO
-                </Tab>
-                <Tab
-                  fontSize="xs"
-                  px={2}
-                  py={1}
-                  borderRadius="full"
-                  color="gray.500"
-                  flexShrink={0}
-                  _selected={{ bg: 'blue.600', color: 'white' }}
-                >
-                  EVM
-                </Tab>
-                <Tab
-                  fontSize="xs"
-                  px={2}
-                  py={1}
-                  borderRadius="full"
-                  color="gray.500"
-                  flexShrink={0}
-                  _selected={{ bg: 'green.600', color: 'white' }}
-                >
-                  SVM
-                </Tab>
-                <Tab
-                  fontSize="xs"
-                  px={2}
-                  py={1}
-                  borderRadius="full"
-                  color="gray.500"
-                  flexShrink={0}
-                  _selected={{ bg: 'teal.600', color: 'white' }}
-                >
-                  Gno
-                </Tab>
-                <Tab
-                  fontSize="xs"
-                  px={2}
-                  py={1}
-                  borderRadius="full"
-                  color="gray.500"
-                  flexShrink={0}
-                  _selected={{ bg: 'cyan.700', color: 'white' }}
-                >
-                  Ed25519
-                </Tab>
-              </TabList>
-            </Tabs>
-            <Box position="relative">
-              {/* Fade gradient on right edge */}
-              <Box
-                position="absolute"
-                right={0}
-                top={0}
-                bottom={0}
-                w="40px"
-                bg="linear-gradient(to right, transparent, #0a0a0a)"
-                pointerEvents="none"
-                zIndex={1}
-              />
-              <Box
-                overflowX="auto"
-                overflowY="hidden"
-                maxH="88px"
-                pb={4}
-                pr={10}
-                css={{
-                  '&::-webkit-scrollbar': {
-                    height: '4px',
-                  },
-                  '&::-webkit-scrollbar-track': {
-                    background: '#1a1a1a',
-                    borderRadius: '2px',
-                  },
-                  '&::-webkit-scrollbar-thumb': {
-                    background: '#3a3a3a',
-                    borderRadius: '2px',
-                  },
-                  '&::-webkit-scrollbar-thumb:hover': {
-                    background: '#4a4a4a',
-                  },
-                }}
-              >
+                <HorizontalScrollStrip endPad={8}>
+                  <TabList
+                    bg="#141414"
+                    borderRadius="full"
+                    p={0.5}
+                    flexWrap="nowrap"
+                    w="max-content"
+                    minW="max-content"
+                    border="none"
+                  >
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: '#2a2a2a', color: 'white' }}
+                    >
+                      All
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'purple.600', color: 'white' }}
+                    >
+                      Cosmos
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'orange.600', color: 'white' }}
+                    >
+                      UTXO
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'blue.600', color: 'white' }}
+                    >
+                      EVM
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'green.600', color: 'white' }}
+                    >
+                      SVM
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'teal.600', color: 'white' }}
+                    >
+                      Gno
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'cyan.700', color: 'white' }}
+                    >
+                      Ed25519
+                    </Tab>
+                  </TabList>
+                </HorizontalScrollStrip>
+              </Tabs>
+            </Box>
+            <Box maxW="100%" overflowX="hidden">
+              <HorizontalScrollStrip maxH="88px" pb={4} endPad={10}>
                 <Box
                   display="grid"
                   gridTemplateRows="repeat(2, 1fr)"
@@ -1849,6 +1813,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                   gridAutoColumns="max-content"
                   gap={2}
                   minW="max-content"
+                  w="max-content"
                 >
                   {enabledUIChains
                     .filter((network) => {
@@ -1915,7 +1880,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                       );
                     })}
                 </Box>
-              </Box>
+              </HorizontalScrollStrip>
             </Box>
           </Box>
 
