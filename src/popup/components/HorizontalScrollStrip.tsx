@@ -33,7 +33,9 @@ export function HorizontalScrollStrip({
   const dragStartX = useRef(0);
   const dragStartScroll = useRef(0);
   const dragMoved = useRef(false);
+  const suppressClickUntil = useRef(0);
   const hoverRaf = useRef<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
 
   const updateOverflow = useCallback(() => {
     const el = scrollerRef.current;
@@ -96,6 +98,7 @@ export function HorizontalScrollStrip({
     dragStartX.current = event.clientX;
     dragStartScroll.current = el.scrollLeft;
     dragMoved.current = false;
+    setIsDragging(false);
     el.setPointerCapture(event.pointerId);
   };
 
@@ -104,10 +107,17 @@ export function HorizontalScrollStrip({
     const el = scrollerRef.current;
     if (!el) return;
     const dx = event.clientX - dragStartX.current;
-    if (Math.abs(dx) > 4) {
+    if (Math.abs(dx) > 4 && !dragMoved.current) {
       dragMoved.current = true;
+      setIsDragging(true);
+      // Blur focused tab so Chakra doesn't keep selection mid-drag.
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
     }
-    el.scrollLeft = dragStartScroll.current - dx;
+    if (dragMoved.current) {
+      el.scrollLeft = dragStartScroll.current - dx;
+    }
   };
 
   const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -117,11 +127,15 @@ export function HorizontalScrollStrip({
       el.releasePointerCapture(event.pointerId);
     }
     dragPointerId.current = null;
+    if (dragMoved.current) {
+      suppressClickUntil.current = Date.now() + 400;
+    }
+    setIsDragging(false);
   };
 
   const onClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
     // Suppress tab/chip clicks that were really a drag.
-    if (dragMoved.current) {
+    if (dragMoved.current || Date.now() < suppressClickUntil.current) {
       event.preventDefault();
       event.stopPropagation();
       dragMoved.current = false;
@@ -172,8 +186,8 @@ export function HorizontalScrollStrip({
         pb={pb}
         pr={endPad}
         pl={canScrollLeft ? 6 : 0}
-        cursor="grab"
-        _active={{ cursor: 'grabbing' }}
+        cursor={isDragging ? 'grabbing' : 'grab'}
+        userSelect="none"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -185,6 +199,14 @@ export function HorizontalScrollStrip({
           '&::-webkit-scrollbar': { display: 'none' },
           touchAction: 'pan-y',
           overscrollBehaviorX: 'contain',
+          // While dragging, ignore pointer targets inside so Tabs don't activate.
+          ...(isDragging
+            ? {
+                '& > *': {
+                  pointerEvents: 'none',
+                },
+              }
+            : {}),
         }}
       >
         {children}
