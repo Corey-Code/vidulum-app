@@ -99,7 +99,8 @@ export function HorizontalScrollStrip({
     dragStartScroll.current = el.scrollLeft;
     dragMoved.current = false;
     setIsDragging(false);
-    el.setPointerCapture(event.pointerId);
+    // Defer capture until the drag threshold is crossed so a plain click
+    // still reaches child tabs/chips (immediate capture retargets click to the strip).
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -110,6 +111,9 @@ export function HorizontalScrollStrip({
     if (Math.abs(dx) > 4 && !dragMoved.current) {
       dragMoved.current = true;
       setIsDragging(true);
+      if (typeof el.setPointerCapture === 'function') {
+        el.setPointerCapture(event.pointerId);
+      }
       // Blur focused tab so Chakra doesn't keep selection mid-drag.
       if (document.activeElement instanceof HTMLElement) {
         document.activeElement.blur();
@@ -123,7 +127,7 @@ export function HorizontalScrollStrip({
   const endDrag = (event: React.PointerEvent<HTMLDivElement>) => {
     if (dragPointerId.current !== event.pointerId) return;
     const el = scrollerRef.current;
-    if (el?.hasPointerCapture(event.pointerId)) {
+    if (el && typeof el.hasPointerCapture === 'function' && el.hasPointerCapture(event.pointerId)) {
       el.releasePointerCapture(event.pointerId);
     }
     dragPointerId.current = null;
@@ -179,6 +183,7 @@ export function HorizontalScrollStrip({
 
       <Box
         ref={scrollerRef}
+        data-testid="horizontal-scroll-strip"
         overflowX="auto"
         overflowY="hidden"
         maxW="100%"
