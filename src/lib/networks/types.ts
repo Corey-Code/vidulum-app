@@ -7,7 +7,7 @@
 import type { EndpointHealthPhase } from '@/types/network-phase';
 
 // Network types supported by the wallet
-export type NetworkType = 'cosmos' | 'bitcoin' | 'evm' | 'svm' | 'tm2';
+export type NetworkType = 'cosmos' | 'bitcoin' | 'evm' | 'svm' | 'tm2' | 'ed25519';
 
 export type { EndpointHealthPhase };
 
@@ -98,10 +98,23 @@ export interface Tm2NetworkConfig extends BaseNetworkConfig {
   isMainnet?: boolean;
 }
 
+// Ed25519 account+nonce family (Vyrion and similar). Not UTXO / EVM / CosmWasm.
+export interface Ed25519NetworkConfig extends BaseNetworkConfig {
+  type: 'ed25519';
+  /** Consensus / replay-protection network id (embedded in every signed tx). */
+  networkId: number;
+  /** Base58Check address version byte (Vyrion mainnet: 70 → `V…`). */
+  addrVersion: number;
+  /** Public REST API bases (failover order), e.g. https://vyrionnet.com/api/v1 */
+  apiUrls: string[];
+  isMainnet?: boolean;
+}
+
 // Union type for all network configs
 export type NetworkConfig =
   | CosmosNetworkConfig
   | BitcoinNetworkConfig
   | EvmNetworkConfig
   | SvmNetworkConfig
-  | Tm2NetworkConfig;
+  | Tm2NetworkConfig
+  | Ed25519NetworkConfig;

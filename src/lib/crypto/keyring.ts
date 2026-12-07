@@ -26,6 +26,7 @@ import {
 } from './bitcoin';
 import { deriveEvmKeyPair, getEvmDerivationPath } from './evm';
 import { deriveSolanaKeyPair, getSolanaDerivationPath } from './solana';
+import { deriveEd25519KeyPair, getEd25519DerivationPath } from './ed25519';
 import {
   deriveEthSecpBech32Address,
   ethHexToBech32,
@@ -84,6 +85,19 @@ export interface SvmKeyringAccount {
   accountIndex: number;
 }
 
+// Ed25519 account+nonce family (Vyrion, etc.)
+export interface Ed25519KeyringAccount {
+  id: string;
+  name: string;
+  address: string;
+  publicKey: Uint8Array;
+  privateKey: Uint8Array;
+  networkId: string;
+  addrVersion: number;
+  hdPath: string;
+  accountIndex: number;
+}
+
 export class Keyring {
   private wallet: DirectSecp256k1HdWallet | null = null;
   private aminoWallet: Secp256k1HdWallet | null = null;
@@ -91,6 +105,7 @@ export class Keyring {
   private bitcoinAccounts: Map<string, BitcoinKeyringAccount> = new Map(); // `networkId-accountIndex` -> account
   private evmAccounts: Map<string, EvmKeyringAccount> = new Map(); // `networkId-accountIndex` -> account
   private svmAccounts: Map<string, SvmKeyringAccount> = new Map(); // `networkId-accountIndex` -> account
+  private ed25519Accounts: Map<string, Ed25519KeyringAccount> = new Map();
   /** Cached ethsecp bech32 addresses (`prefix-accountIndex` → `inj1…` / `evmos1…`). */
   private ethSecpAddresses: Map<string, string> = new Map();
   private mnemonic: string = '';
@@ -936,6 +951,102 @@ export class Keyring {
     return account?.publicKey;
   }
 
+  // ============================================================================
+  // Ed25519 (Vyrion) Support
+  // ============================================================================
+
+  /**
+   * Derive an Ed25519-family account (Vyrion) from the mnemonic
+   */
+  async deriveEd25519Account(
+    networkId: string,
+    accountIndex: number = 0
+  ): Promise<Ed25519KeyringAccount> {
+    if (!this.mnemonic) {
+      throw new Error('Wallet not initialized');
+    }
+
+    const accountKey = this.getAccountKey(networkId, accountIndex);
+    const existing = this.ed25519Accounts.get(accountKey);
+    if (existing && existing.privateKey.length > 0) {
+      return existing;
+    }
+
+    const network = networkRegistry.getEd25519(networkId);
+    if (!network) {
+      throw new Error(`Ed25519 network ${networkId} not found`);
+    }
+
+    const keyPair = await deriveEd25519KeyPair(this.mnemonic, accountIndex, {
+      coinType: network.coinType,
+      addrVersion: network.addrVersion,
+    });
+    const path = getEd25519DerivationPath(accountIndex, network.coinType);
+
+    const account: Ed25519KeyringAccount = {
+      id: `ed25519-${networkId}-${accountIndex}`,
+      name: `${network.name} Account ${accountIndex + 1}`,
+      address: keyPair.address,
+      publicKey: keyPair.publicKey,
+      privateKey: keyPair.privateKey,
+      networkId,
+      addrVersion: network.addrVersion,
+      hdPath: path,
+      accountIndex,
+    };
+
+    this.ed25519Accounts.set(accountKey, account);
+    return account;
+  }
+
+  getEd25519Account(networkId: string, accountIndex: number = 0): Ed25519KeyringAccount | undefined {
+    const accountKey = this.getAccountKey(networkId, accountIndex);
+    return this.ed25519Accounts.get(accountKey);
+  }
+
+  getAllEd25519Accounts(): Ed25519KeyringAccount[] {
+    return Array.from(this.ed25519Accounts.values());
+  }
+
+  getEd25519Address(networkId: string, accountIndex: number = 0): string | undefined {
+    const accountKey = this.getAccountKey(networkId, accountIndex);
+    return this.ed25519Accounts.get(accountKey)?.address;
+  }
+
+  async getEd25519PrivateKey(
+    networkId: string,
+    accountIndex: number = 0
+  ): Promise<Uint8Array | undefined> {
+    const accountKey = this.getAccountKey(networkId, accountIndex);
+    let account = this.ed25519Accounts.get(accountKey);
+
+    if ((!account || account.privateKey.length === 0) && this.mnemonic) {
+      if (networkRegistry.getEd25519(networkId)) {
+        const reDerived = await this.deriveEd25519Account(networkId, accountIndex);
+        return reDerived?.privateKey;
+      }
+    }
+
+    return account?.privateKey;
+  }
+
+  async getEd25519PublicKey(
+    networkId: string,
+    accountIndex: number = 0
+  ): Promise<Uint8Array | undefined> {
+    const accountKey = this.getAccountKey(networkId, accountIndex);
+    let account = this.ed25519Accounts.get(accountKey);
+
+    if ((!account || account.publicKey.length === 0) && this.mnemonic) {
+      if (networkRegistry.getEd25519(networkId)) {
+        const reDerived = await this.deriveEd25519Account(networkId, accountIndex);
+        return reDerived?.publicKey;
+      }
+    }
+
+    return account?.publicKey;
+  }
+
   // Serialize wallet for session storage (keeps wallet unlocked across popup opens)
   async serialize(): Promise<string> {
     if (!this.wallet || !this.aminoWallet) {
@@ -999,6 +1110,24 @@ export class Keyring {
       });
     }
 
+    const ed25519AccountsData: Array<{
+      accountKey: string;
+      address: string;
+      networkId: string;
+      addrVersion: number;
+      accountIndex: number;
+    }> = [];
+
+    for (const [accountKey, account] of this.ed25519Accounts) {
+      ed25519AccountsData.push({
+        accountKey,
+        address: account.address,
+        networkId: account.networkId,
+        addrVersion: account.addrVersion,
+        accountIndex: account.accountIndex,
+      });
+    }
+
     const data = {
       serialized,
       aminoSerialized,
@@ -1007,6 +1136,7 @@ export class Keyring {
       bitcoinAccounts: bitcoinAccountsData,
       evmAccounts: evmAccountsData,
       svmAccounts: svmAccountsData,
+      ed25519Accounts: ed25519AccountsData,
       ethSecpAddresses: Array.from(this.ethSecpAddresses.entries()).map(([key, address]) => ({
         key,
         address,
@@ -1089,6 +1219,24 @@ export class Keyring {
       }
     }
 
+    this.ed25519Accounts.clear();
+    if (data.ed25519Accounts) {
+      for (const edData of data.ed25519Accounts) {
+        const account: Ed25519KeyringAccount = {
+          id: `ed25519-restored-${edData.accountKey}`,
+          name: `Ed25519 Account ${edData.accountIndex + 1}`,
+          address: edData.address,
+          publicKey: new Uint8Array(),
+          privateKey: new Uint8Array(),
+          networkId: edData.networkId,
+          addrVersion: edData.addrVersion,
+          hdPath: '',
+          accountIndex: edData.accountIndex,
+        };
+        this.ed25519Accounts.set(edData.accountKey, account);
+      }
+    }
+
     this.ethSecpAddresses.clear();
     if (data.ethSecpAddresses) {
       for (const entry of data.ethSecpAddresses as Array<{ key: string; address: string }>) {
@@ -1126,6 +1274,7 @@ export class Keyring {
     this.bitcoinAccounts.clear();
     this.evmAccounts.clear();
     this.svmAccounts.clear();
+    this.ed25519Accounts.clear();
     this.ethSecpAddresses.clear();
     this.mnemonic = '';
   }

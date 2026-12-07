@@ -13,12 +13,14 @@ import {
   EvmNetworkConfig,
   SvmNetworkConfig,
   Tm2NetworkConfig,
+  Ed25519NetworkConfig,
 } from './types';
 import { COSMOS_NETWORKS } from './cosmos';
 import { BITCOIN_NETWORKS } from './bitcoin';
 import { EVM_NETWORKS } from './evm';
 import { SVM_NETWORKS } from './solana';
 import { TM2_NETWORKS } from './tm2';
+import { ED25519_NETWORKS } from './ed25519';
 
 // Import registry chains (auto-generated from chain registries)
 import { COSMOS_REGISTRY_CHAINS } from './cosmos-registry';
@@ -83,6 +85,11 @@ class NetworkRegistry {
     return network?.type === 'tm2' ? network : undefined;
   }
 
+  getEd25519(id: string): Ed25519NetworkConfig | undefined {
+    const network = this.get(id);
+    return network?.type === 'ed25519' ? network : undefined;
+  }
+
   isEnabled(id: string): boolean {
     return this.get(id)?.enabled ?? false;
   }
@@ -101,6 +108,7 @@ BITCOIN_NETWORKS.forEach((network) => networkRegistry.register(network));
 EVM_NETWORKS.forEach((network) => networkRegistry.register(network));
 SVM_NETWORKS.forEach((network) => networkRegistry.register(network));
 TM2_NETWORKS.forEach((network) => networkRegistry.register(network));
+ED25519_NETWORKS.forEach((network) => networkRegistry.register(network));
 
 // Register chains from auto-generated registries (skip duplicates)
 // These provide additional chains from cosmos/chain-registry and ethereum-lists/chains
@@ -202,6 +210,13 @@ export function isTm2Network(network: NetworkConfig): network is Tm2NetworkConfi
 }
 
 /**
+ * Check if a network is Ed25519 account+nonce (e.g. Vyrion)
+ */
+export function isEd25519Network(network: NetworkConfig): network is Ed25519NetworkConfig {
+  return network.type === 'ed25519';
+}
+
+/**
  * Get all networks for UI display
  * Note: Filtering by user preferences should be done at the component level
  * using isNetworkEnabled() from the network store
@@ -221,6 +236,7 @@ export function getUINetworks(): Array<{
     'osmosis-1',
     'injective-1',
     'gnoland-1',
+    'vyrion-mainnet',
   ];
 
   const networks = networkRegistry.getAll().map((network) => ({

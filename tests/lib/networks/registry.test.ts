@@ -13,15 +13,19 @@ import {
   isEvmNetwork,
   isSvmNetwork,
   isTm2Network,
+  isEd25519Network,
   getUINetworks,
   BITCOIN_MAINNET,
   SOLANA_MAINNET,
   SOLANA_DEVNET,
   GNOLAND_MAINNET,
+  VYRION_MAINNET,
   getSvmNetworkById,
   getEnabledSvmNetworks,
   getTm2NetworkById,
   getEnabledTm2Networks,
+  getEd25519NetworkById,
+  getEnabledEd25519Networks,
 } from '@/lib/networks';
 
 describe('Network Registry', () => {
@@ -54,6 +58,12 @@ describe('Network Registry', () => {
       const tm2 = networkRegistry.getByType('tm2');
       expect(tm2.length).toBeGreaterThan(0);
       expect(tm2.some((n) => n.id === 'gnoland-1')).toBe(true);
+    });
+
+    it('should have registered Ed25519 (Vyrion) networks', () => {
+      const ed = networkRegistry.getByType('ed25519');
+      expect(ed.length).toBeGreaterThan(0);
+      expect(ed.some((n) => n.id === 'vyrion-mainnet')).toBe(true);
     });
 
     it('should get network by ID', () => {
@@ -354,6 +364,17 @@ describe('Network Registry', () => {
       expect(isEvmNetwork(gno)).toBe(false);
       expect(isSvmNetwork(gno)).toBe(false);
       expect(isTm2Network(gno)).toBe(true);
+      expect(isEd25519Network(gno)).toBe(false);
+    });
+
+    it('should identify Ed25519 (Vyrion) network', () => {
+      const vyrion = networkRegistry.get('vyrion-mainnet')!;
+      expect(isEd25519Network(vyrion)).toBe(true);
+      expect(isCosmosNetwork(vyrion)).toBe(false);
+      expect(isBitcoinNetwork(vyrion)).toBe(false);
+      expect(isEvmNetwork(vyrion)).toBe(false);
+      expect(isSvmNetwork(vyrion)).toBe(false);
+      expect(isTm2Network(vyrion)).toBe(false);
     });
   });
 
@@ -490,6 +511,36 @@ describe('Network Registry', () => {
       const txUrl = getExplorerTxUrl('gnoland-1', 'ABC123');
       expect(txUrl).toContain('gnoscan.io');
       expect(txUrl).toContain('ABC123');
+    });
+  });
+
+  describe('Ed25519 / Vyrion Networks', () => {
+    it('should have valid Vyrion mainnet config', () => {
+      expect(VYRION_MAINNET.id).toBe('vyrion-mainnet');
+      expect(VYRION_MAINNET.type).toBe('ed25519');
+      expect(VYRION_MAINNET.symbol).toBe('VYRN');
+      expect(VYRION_MAINNET.decimals).toBe(8);
+      expect(VYRION_MAINNET.addrVersion).toBe(70);
+      expect(VYRION_MAINNET.networkId).toBe(1448694321);
+      expect(VYRION_MAINNET.apiUrls[0]).toBe('https://vyrionnet.com/api/v1');
+      expect(VYRION_MAINNET.enabled).toBe(true);
+    });
+
+    it('should resolve helpers', () => {
+      expect(getEd25519NetworkById('vyrion-mainnet')?.name).toBe('Vyrion');
+      expect(getEd25519NetworkById('unknown')).toBeUndefined();
+      expect(getEnabledEd25519Networks().some((n) => n.id === 'vyrion-mainnet')).toBe(true);
+      expect(networkRegistry.getEd25519('vyrion-mainnet')?.symbol).toBe('VYRN');
+    });
+
+    it('should generate vyrionnet explorer URLs', () => {
+      const address = 'VXuG3Km3Y4PAx5FYHUUxY2QyTS8jwpQa75';
+      const accountUrl = getExplorerAccountUrl('vyrion-mainnet', address);
+      expect(accountUrl).toContain('vyrionnet.com');
+      expect(accountUrl).toContain(address);
+      const txUrl = getExplorerTxUrl('vyrion-mainnet', 'abc123');
+      expect(txUrl).toContain('vyrionnet.com');
+      expect(txUrl).toContain('abc123');
     });
   });
 });

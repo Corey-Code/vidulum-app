@@ -13,6 +13,7 @@ import {
   isEvmNetwork,
   isSvmNetwork,
   isTm2Network,
+  isEd25519Network,
 } from '@/lib/networks';
 import { COSMOS_REGISTRY_ASSETS } from './cosmos-registry';
 import { COSMOS_REGISTRY_CHAINS } from '@/lib/networks/cosmos-registry';
@@ -405,6 +406,20 @@ const tm2Assets: Record<string, RegistryAsset[]> = {
   ],
 };
 
+// Ed25519 account+nonce (Vyrion) assets
+const ed25519Assets: Record<string, RegistryAsset[]> = {
+  'vyrion-mainnet': [
+    {
+      symbol: 'VYRN',
+      name: 'Vyrion',
+      denom: 'vyrn',
+      decimals: 8,
+      logoUrl:
+        'https://raw.githubusercontent.com/polymathdanny/Vyrion/main/Releases/assets/vyrion-icon-128.png',
+    },
+  ],
+};
+
 // Fallback assets in case chain registry fetch fails
 const fallbackAssets: Record<string, RegistryAsset[]> = {
   'beezee-1': [
@@ -539,6 +554,8 @@ const fallbackAssets: Record<string, RegistryAsset[]> = {
   ...svmAssets,
   // Include tm2 (Gno.land) in fallbacks
   ...tm2Assets,
+  // Include Ed25519 (Vyrion) in fallbacks
+  ...ed25519Assets,
 };
 
 /**
@@ -583,6 +600,14 @@ export async function fetchChainAssets(networkId: string): Promise<RegistryAsset
   // Handle tm2 (Gno.land) networks - return static assets
   if (network && isTm2Network(network)) {
     const assets = tm2Assets[networkId] || [];
+    assetCache.set(networkId, assets);
+    cacheExpiry.set(networkId, Date.now() + CACHE_DURATION);
+    return assets;
+  }
+
+  // Handle Ed25519 (Vyrion) networks - return static assets
+  if (network && isEd25519Network(network)) {
+    const assets = ed25519Assets[networkId] || [];
     assetCache.set(networkId, assets);
     cacheExpiry.set(networkId, Date.now() + CACHE_DURATION);
     return assets;

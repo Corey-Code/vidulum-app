@@ -51,6 +51,7 @@ export function demoChainAddress(networkId: string, accountIndex = 0): string {
     const prefix = networkRegistry.getTm2(networkId)?.bech32Prefix ?? 'g';
     return demoAddressForPrefix(prefix, accountIndex);
   }
+  if (network?.type === 'ed25519') return `VDEMO-NOT-A-REAL-VYRION-${n}-DEMO`;
   const prefix = networkRegistry.getCosmos(networkId)?.bech32Prefix ?? 'bze';
   return demoAddressForPrefix(prefix, accountIndex);
 }
@@ -65,6 +66,7 @@ function baseAmount(networkId: string, denom: string): bigint {
   if (denom === 'wei') return 420_000_000_000_000_000n;
   if (denom === 'lamports') return 2_500_000_000n;
   if (denom === 'ugnot') return 7_500_000n;
+  if (denom === 'vyrn') return 1_500_000_000n; // 15 VYRN
   return 12_500_000n;
 }
 
@@ -81,6 +83,8 @@ export function demoBalances(networkId: string): Balance[] {
   } else if (network?.type === 'tm2') {
     const denom = networkRegistry.getTm2(networkId)?.feeDenom ?? 'ugnot';
     rows = [{ denom, amount: baseAmount(networkId, denom).toString() }];
+  } else if (network?.type === 'ed25519') {
+    rows = [{ denom: 'vyrn', amount: baseAmount(networkId, 'vyrn').toString() }];
   } else {
     const denom = networkRegistry.getCosmos(networkId)?.feeDenom ?? 'ustake';
     rows = [{ denom, amount: baseAmount(networkId, denom).toString() }];
