@@ -24,18 +24,10 @@ import { setDeveloperModeLogging } from '@/lib/debug/developerMode';
 const SETTINGS_KEY = 'vidulum_settings';
 
 interface FeatureSettings {
-  VIDULUM_INJECTION?: boolean;
   WALLET_CONNECT?: boolean;
   AUTO_OPEN_POPUP?: boolean;
   TX_TRANSLATION?: boolean;
   DEVELOPER_MODE?: boolean;
-}
-
-interface ProviderCompatibilitySettings {
-  cosmos: boolean;
-  evm: boolean;
-  solana: boolean;
-  coinbase: boolean;
 }
 
 interface SettingsProps {
@@ -57,17 +49,10 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
     return true;
   };
 
-  const [providerSettings, setProviderSettings] = useState<ProviderCompatibilitySettings>({
-    cosmos: false,
-    evm: false,
-    solana: false,
-    coinbase: false,
-  });
   const [loadingSettings, setLoadingSettings] = useState(true);
 
   // Feature flags state
   const [featureSettings, setFeatureSettings] = useState<FeatureSettings>({
-    VIDULUM_INJECTION: FEATURES.VIDULUM_INJECTION,
     WALLET_CONNECT: FEATURES.WALLET_CONNECT,
     AUTO_OPEN_POPUP: FEATURES.AUTO_OPEN_POPUP,
     TX_TRANSLATION: FEATURES.TX_TRANSLATION,
@@ -81,16 +66,37 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
       try {
         const result = await browser.storage.local.get(SETTINGS_KEY);
         const settings = result[SETTINGS_KEY] || {};
-        setProviderSettings({
-          cosmos: settings.providers?.cosmos ?? settings.enableKeplrInjection ?? false,
-          evm: settings.providers?.evm ?? settings.enableMetamaskInjection ?? false,
-          solana: settings.providers?.solana ?? settings.enablePhantomInjection ?? false,
-          coinbase: settings.providers?.coinbase ?? settings.enableCoinbaseInjection ?? false,
-        });
+
+        // Drop removed third-party injection keys from persisted settings.
+        let settingsChanged = false;
+        if (
+          'providers' in settings ||
+          'enableKeplrInjection' in settings ||
+          'enableMetamaskInjection' in settings ||
+          'enablePhantomInjection' in settings ||
+          'enableCoinbaseInjection' in settings
+        ) {
+          delete settings.providers;
+          delete settings.enableKeplrInjection;
+          delete settings.enableMetamaskInjection;
+          delete settings.enablePhantomInjection;
+          delete settings.enableCoinbaseInjection;
+          settingsChanged = true;
+        }
+        if (settings.features?.VIDULUM_INJECTION !== undefined) {
+          delete settings.features.VIDULUM_INJECTION;
+          settingsChanged = true;
+        }
+        if (settings.features?.KEPLR_INJECTION !== undefined) {
+          delete settings.features.KEPLR_INJECTION;
+          settingsChanged = true;
+        }
+        if (settingsChanged) {
+          await browser.storage.local.set({ [SETTINGS_KEY]: settings });
+        }
 
         // Load feature settings
         setFeatureSettings({
-          VIDULUM_INJECTION: settings.features?.VIDULUM_INJECTION ?? FEATURES.VIDULUM_INJECTION,
           WALLET_CONNECT: settings.features?.WALLET_CONNECT ?? FEATURES.WALLET_CONNECT,
           AUTO_OPEN_POPUP: settings.features?.AUTO_OPEN_POPUP ?? FEATURES.AUTO_OPEN_POPUP,
           TX_TRANSLATION: settings.features?.TX_TRANSLATION ?? FEATURES.TX_TRANSLATION,
@@ -105,46 +111,6 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
     };
     loadSettings();
   }, []);
-
-  const handleProviderToggle = async (
-    providerKey: keyof ProviderCompatibilitySettings,
-    enabled: boolean,
-    title: string
-  ) => {
-    setProviderSettings((prev) => ({ ...prev, [providerKey]: enabled }));
-    if (skipDemoSave()) return;
-    try {
-      const result = await browser.storage.local.get(SETTINGS_KEY);
-      const settings = result[SETTINGS_KEY] || {};
-      settings.providers = {
-        cosmos: providerSettings.cosmos,
-        evm: providerSettings.evm,
-        solana: providerSettings.solana,
-        coinbase: providerSettings.coinbase,
-        [providerKey]: enabled,
-      };
-      // Keep legacy keys in sync while the provider layer still reads them as fallback.
-      settings.enableKeplrInjection = settings.providers.cosmos;
-      settings.enableMetamaskInjection = settings.providers.evm;
-      settings.enablePhantomInjection = settings.providers.solana;
-      settings.enableCoinbaseInjection = settings.providers.coinbase;
-      await browser.storage.local.set({ [SETTINGS_KEY]: settings });
-      toast({
-        title: enabled ? `${title} enabled` : `${title} disabled`,
-        description: 'Refresh any open dApp pages to apply changes',
-        status: 'info',
-        duration: 4000,
-      });
-    } catch (error) {
-      console.error('Failed to save provider injection setting:', error);
-      toast({
-        title: 'Failed to save setting',
-        status: 'error',
-        duration: 2000,
-      });
-      setProviderSettings((prev) => ({ ...prev, [providerKey]: !enabled }));
-    }
-  };
 
   // Handle feature toggle
   const handleFeatureToggle = async (featureKey: keyof FeatureSettings, enabled: boolean) => {
@@ -324,138 +290,29 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
             </Text>
           </Box>
 
-          <Divider borderColor="#2a2a2a" />
+          {!__IS_WEB_BUILD__ && (
+            <>
+              <Divider borderColor="#2a2a2a" />
 
-          <Box>
-            <Text fontSize="sm" color="gray.400" mb={2}>
-              Display Mode
-            </Text>
-            <Text fontSize="xs" color="gray.500" mb={3}>
-              Keep normal toolbar popup behavior, or pin the wallet to Chrome side panel.
-            </Text>
-            <Button
-              w="full"
-              variant="outline"
-              borderColor="#3a3a3a"
-              borderRadius="xl"
-              onClick={handleOpenSidePanel}
-            >
-              Open in Side Panel
-            </Button>
-          </Box>
-
-          <Divider borderColor="#2a2a2a" />
-
-          <Box>
-            <Text fontSize="sm" color="gray.400" mb={1}>
-              Vidulum Webpage Injection
-            </Text>
-            <Text fontSize="xs" color="gray.600" mb={4}>
-              Expose Vidulum-compatible wallet APIs for supported dApp ecosystems without
-              presenting another wallet brand in the extension UI.
-            </Text>
-
-            <VStack spacing={3} align="stretch">
               <Box>
-                <HStack justify="space-between" align="center">
-                  <VStack align="start" spacing={0} flex={1}>
-                    <Text fontSize="sm" color="white">
-                      Cosmos apps
-                    </Text>
-                    <Text fontSize="xs" color="gray.500">
-                      Vidulum injects Keplr-compatible globals (`window.keplr`, offline signers)
-                    </Text>
-                  </VStack>
-                  <Switch
-                    colorScheme="cyan"
-                    isChecked={providerSettings.cosmos}
-                    onChange={(e) =>
-                      handleProviderToggle('cosmos', e.target.checked, 'Vidulum Cosmos injection')
-                    }
-                    isDisabled={loadingSettings}
-                  />
-                </HStack>
-                <Text fontSize="xs" color="gray.600" mt={2}>
-                  Covers Cosmos chains in Vidulum, including Injective (`injective-1`) through the
-                  Keplr-style API surface.
+                <Text fontSize="sm" color="gray.400" mb={2}>
+                  Display Mode
                 </Text>
+                <Text fontSize="xs" color="gray.500" mb={3}>
+                  Keep normal toolbar popup behavior, or pin the wallet to Chrome side panel.
+                </Text>
+                <Button
+                  w="full"
+                  variant="outline"
+                  borderColor="#3a3a3a"
+                  borderRadius="xl"
+                  onClick={handleOpenSidePanel}
+                >
+                  Open in Side Panel
+                </Button>
               </Box>
-
-              <Divider borderColor="#1a1a1a" />
-
-              <Box>
-                <HStack justify="space-between" align="center">
-                  <VStack align="start" spacing={0} flex={1}>
-                    <Text fontSize="sm" color="white">
-                      EVM apps
-                    </Text>
-                    <Text fontSize="xs" color="gray.500">
-                      Vidulum injects an EIP-1193 provider on `window.ethereum`
-                    </Text>
-                  </VStack>
-                  <Switch
-                    colorScheme="cyan"
-                    isChecked={providerSettings.evm}
-                    onChange={(e) =>
-                      handleProviderToggle('evm', e.target.checked, 'Vidulum EVM injection')
-                    }
-                    isDisabled={loadingSettings}
-                  />
-                </HStack>
-              </Box>
-
-              <Divider borderColor="#1a1a1a" />
-
-              <Box>
-                <HStack justify="space-between" align="center">
-                  <VStack align="start" spacing={0} flex={1}>
-                    <Text fontSize="sm" color="white">
-                      Solana apps
-                    </Text>
-                    <Text fontSize="xs" color="gray.500">
-                      Vidulum injects Phantom-style globals (`window.solana`, `window.phantom`)
-                    </Text>
-                  </VStack>
-                  <Switch
-                    colorScheme="cyan"
-                    isChecked={providerSettings.solana}
-                    onChange={(e) =>
-                      handleProviderToggle('solana', e.target.checked, 'Vidulum Solana injection')
-                    }
-                    isDisabled={loadingSettings}
-                  />
-                </HStack>
-              </Box>
-
-              <Divider borderColor="#1a1a1a" />
-
-              <Box>
-                <HStack justify="space-between" align="center">
-                  <VStack align="start" spacing={0} flex={1}>
-                    <Text fontSize="sm" color="white">
-                      Coinbase-compatible EVM apps
-                    </Text>
-                    <Text fontSize="xs" color="gray.500">
-                      Vidulum exposes `window.coinbaseWalletExtension` and can back `window.ethereum`
-                      when EVM mode is off
-                    </Text>
-                  </VStack>
-                  <Switch
-                    colorScheme="cyan"
-                    isChecked={providerSettings.coinbase}
-                    onChange={(e) =>
-                      handleProviderToggle(
-                        'coinbase',
-                        e.target.checked,
-                        'Vidulum Coinbase-compatible injection'
-                      )
-                    }
-                    isDisabled={loadingSettings}
-                  />
-                </HStack>
-              </Box>
-            </VStack>
-          </Box>
+            </>
+          )}
 
           <Divider borderColor="#2a2a2a" />
 
@@ -490,26 +347,6 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
 
             <Collapse in={featuresExpanded} animateOpacity>
               <VStack spacing={3} align="stretch" mt={3} pl={2}>
-                {/* Vidulum Injection */}
-                <HStack justify="space-between" align="center">
-                  <VStack align="start" spacing={0} flex={1}>
-                    <Text fontSize="sm" color="white">
-                      Vidulum Provider
-                    </Text>
-                    <Text fontSize="xs" color="gray.500">
-                      Inject window.vidulum for dApps
-                    </Text>
-                  </VStack>
-                  <Switch
-                    colorScheme="cyan"
-                    isChecked={featureSettings.VIDULUM_INJECTION}
-                    onChange={(e) => handleFeatureToggle('VIDULUM_INJECTION', e.target.checked)}
-                    isDisabled={loadingSettings}
-                  />
-                </HStack>
-
-                <Divider borderColor="#1a1a1a" />
-
                 {/* WalletConnect */}
                 <HStack justify="space-between" align="center">
                   <VStack align="start" spacing={0} flex={1}>

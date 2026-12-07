@@ -4,7 +4,7 @@ import { resolve } from 'path';
 /**
  * Vite config for building the inpage provider script
  *
- * This script is injected into web pages and provides the window.keplr API.
+ * This script is injected into web pages and provides the window.vidulum API.
  * It must be built as a self-contained IIFE with no external dependencies.
  */
 export default defineConfig({
