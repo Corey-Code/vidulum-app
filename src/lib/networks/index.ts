@@ -13,6 +13,7 @@ export type {
   EvmNetworkConfig,
   SvmNetworkConfig,
   Tm2NetworkConfig,
+  Ed25519NetworkConfig,
   NetworkConfig,
   EndpointHealth,
 } from './types';
@@ -41,6 +42,16 @@ export {
   getTm2NetworkById,
   getEnabledTm2Networks,
 } from './tm2';
+
+export {
+  ED25519_NETWORKS,
+  VYRION_MAINNET,
+  VYRION_PROVISIONAL_COIN_TYPE,
+  VYRION_MAINNET_NETWORK_ID,
+  VYRION_ADDR_VERSION,
+  getEd25519NetworkById,
+  getEnabledEd25519Networks,
+} from './ed25519';
 
 export {
   SUPPORTED_NETWORK_CATALOG,
@@ -120,6 +131,7 @@ export {
   isEvmNetwork,
   isSvmNetwork,
   isTm2Network,
+  isEd25519Network,
   getUINetworks,
 } from './registry';
 

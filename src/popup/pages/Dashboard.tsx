@@ -57,10 +57,11 @@ import SendModal from '../components/SendModal';
 import SwapModal from '../components/SwapModal';
 import NetworkManagerModal from '../components/NetworkManagerModal';
 import IBCTransferModal from '../components/IBCTransferModal';
+import { HorizontalScrollStrip } from '../components/HorizontalScrollStrip';
 import { useNetworkStore } from '@/store/networkStore';
 import { fetchIBCConnections, IBCChannel } from '@/lib/cosmos/ibc-connections';
 import { VDL_SWAP_TITLE } from '@/lib/swap/vdlSwapConfig';
-import { CTL_DENOM, FMC_DENOM, VDL_DENOM } from '@/lib/bze/denomRewards';
+import { CTL_DENOM, FMC_DENOM, GGE_DENOM, VDL_DENOM } from '@/lib/bze/denomRewards';
 
 interface DashboardProps {
   onNavigateToStaking?: () => void;
@@ -111,6 +112,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     getBitcoinAddress,
     getEvmAddress,
     getSvmAddress,
+    getEd25519Address,
     updateActivity,
     setUtxoAddressStyle,
     utxoAddressStyle,
@@ -177,7 +179,10 @@ const Dashboard: React.FC<DashboardProps> = ({
   // Cache of SVM addresses for all accounts: cosmosAddress -> networkId -> address
   const svmAddressCacheRef = useRef<Map<string, Map<string, string>>>(new Map());
   const [, setSvmAddressCacheTrigger] = useState(0); // Trigger re-render when cache updates
-  // Network tab: 0 = All, 1 = Cosmos, 2 = UTXO, 3 = EVM, 4 = SVM
+  // Cache of Ed25519 (Vyrion) addresses for all accounts
+  const ed25519AddressCacheRef = useRef<Map<string, Map<string, string>>>(new Map());
+  const [, setEd25519AddressCacheTrigger] = useState(0);
+  // Network tab: 0 = All, 1 = Cosmos, 2 = UTXO, 3 = EVM, 4 = SVM, 5 = Gno, 6 = Ed25519
   const [networkTab, setNetworkTab] = useState(0);
 
   const toast = useToast();
@@ -210,6 +215,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   const isEvmSelected = selectedNetworkType === 'evm';
   const isSvmSelected = selectedNetworkType === 'svm';
   const isTm2Selected = selectedNetworkType === 'tm2';
+  const isEd25519Selected = selectedNetworkType === 'ed25519';
   const btcNetwork = isBitcoinSelected ? networkRegistry.getBitcoin(selectedChainId) : undefined;
   const currentUtxoStyle = utxoAddressStyle[selectedChainId] ?? 'vidulum';
   const showUtxoStyleToggle = Boolean(
@@ -234,6 +240,10 @@ const Dashboard: React.FC<DashboardProps> = ({
   const [svmAddress, setSvmAddress] = useState<string>('');
   const [loadingSvmAddress, setLoadingSvmAddress] = useState(false);
 
+  // State for Ed25519 / Vyrion address
+  const [ed25519Address, setEd25519Address] = useState<string>('');
+  const [loadingEd25519Address, setLoadingEd25519Address] = useState(false);
+
   // Clear Bitcoin address display immediately when chain changes to prevent stale address display
   useEffect(() => {
     setBitcoinAddress('');
@@ -242,6 +252,11 @@ const Dashboard: React.FC<DashboardProps> = ({
   // Clear EVM address display immediately when chain changes
   useEffect(() => {
     setEvmAddress('');
+  }, [selectedChainId]);
+
+  // Clear Ed25519 address display immediately when chain changes
+  useEffect(() => {
+    setEd25519Address('');
   }, [selectedChainId]);
 
   // Clear SVM address display immediately when chain changes
@@ -326,6 +341,24 @@ const Dashboard: React.FC<DashboardProps> = ({
         });
     }
   }, [isSvmSelected, selectedChainId, selectedAccount, getSvmAddress]);
+
+  // Derive Ed25519 address when Ed25519 network is selected
+  useEffect(() => {
+    if (isEd25519Selected && selectedAccount) {
+      setLoadingEd25519Address(true);
+      getEd25519Address(selectedChainId)
+        .then((addr) => {
+          setEd25519Address(addr || '');
+        })
+        .catch((err) => {
+          console.error('Failed to get Ed25519 address:', err);
+          setEd25519Address('');
+        })
+        .finally(() => {
+          setLoadingEd25519Address(false);
+        });
+    }
+  }, [isEd25519Selected, selectedChainId, selectedAccount, getEd25519Address]);
 
   // Derive Bitcoin addresses for all accounts when Bitcoin network is selected
   useEffect(() => {
@@ -489,6 +522,54 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
   }, [isSvmSelected, selectedChainId, accounts, getSvmAddress]);
 
+  // Derive Ed25519 addresses for all accounts when Ed25519 network is selected
+  useEffect(() => {
+    if (isEd25519Selected && accounts.length > 0) {
+      const deriveAllEd25519Addresses = async () => {
+        const addressesToDerive: Array<{ account: (typeof accounts)[0]; cosmosAddress: string }> =
+          [];
+
+        for (const account of accounts) {
+          const accountCache = ed25519AddressCacheRef.current.get(account.address);
+          if (!accountCache?.has(selectedChainId)) {
+            addressesToDerive.push({ account, cosmosAddress: account.address });
+          }
+        }
+
+        if (addressesToDerive.length > 0) {
+          const derivedAddresses = new Map<string, string>();
+          for (const { account, cosmosAddress } of addressesToDerive) {
+            try {
+              const addr = await getEd25519Address(
+                selectedChainId,
+                account.accountIndex,
+                cosmosAddress
+              );
+              if (addr) {
+                derivedAddresses.set(cosmosAddress, addr);
+              }
+            } catch (err) {
+              console.error(`Failed to derive Ed25519 address for account ${cosmosAddress}:`, err);
+            }
+          }
+
+          if (derivedAddresses.size > 0) {
+            for (const [cosmosAddress, address] of derivedAddresses) {
+              const accountCache = ed25519AddressCacheRef.current.get(cosmosAddress);
+              const updatedAccountCache = accountCache
+                ? new Map(accountCache)
+                : new Map<string, string>();
+              updatedAccountCache.set(selectedChainId, address);
+              ed25519AddressCacheRef.current.set(cosmosAddress, updatedAccountCache);
+            }
+            setEd25519AddressCacheTrigger((prev) => prev + 1);
+          }
+        }
+      };
+      deriveAllEd25519Addresses();
+    }
+  }, [isEd25519Selected, selectedChainId, accounts, getEd25519Address]);
+
   // Token config with colors and mock prices
   // Load chain assets from registry when chain changes
   useEffect(() => {
@@ -628,6 +709,12 @@ const Dashboard: React.FC<DashboardProps> = ({
       return svmAddress || 'Deriving address...';
     }
 
+    // For Ed25519 / Vyrion
+    if (isEd25519Selected) {
+      if (loadingEd25519Address) return 'Loading...';
+      return ed25519Address || 'Deriving address...';
+    }
+
     return selectedAccount.address;
   };
 
@@ -635,7 +722,13 @@ const Dashboard: React.FC<DashboardProps> = ({
   const getAccountChainAddress = (account: { address: string; accountIndex?: number }) => {
     if (isDemo) {
       const index = account.accountIndex ?? 0;
-      if (isBitcoinSelected || isEvmSelected || isSvmSelected || isTm2Selected) {
+      if (
+        isBitcoinSelected ||
+        isEvmSelected ||
+        isSvmSelected ||
+        isTm2Selected ||
+        isEd25519Selected
+      ) {
         return demoChainAddress(selectedChainId, index);
       }
       return demoAddressForPrefix(selectedChain.prefix || 'bze', index);
@@ -658,6 +751,12 @@ const Dashboard: React.FC<DashboardProps> = ({
     // For SVM, use cached derived address (keyed by cosmos address)
     if (isSvmSelected) {
       const accountCache = svmAddressCacheRef.current.get(account.address);
+      const cachedAddr = accountCache?.get(selectedChainId);
+      return cachedAddr || 'Deriving...';
+    }
+
+    if (isEd25519Selected) {
+      const accountCache = ed25519AddressCacheRef.current.get(account.address);
       const cachedAddr = accountCache?.get(selectedChainId);
       return cachedAddr || 'Deriving...';
     }
@@ -755,6 +854,11 @@ const Dashboard: React.FC<DashboardProps> = ({
       if (tm2Network) {
         selectChain(tm2Network.id);
       }
+    } else if (tabIndex === 6) {
+      const edNetwork = enabledUIChains.find((n) => n.type === 'ed25519');
+      if (edNetwork) {
+        selectChain(edNetwork.id);
+      }
     }
     // All tab (0) - keep current selection
   };
@@ -778,6 +882,9 @@ const Dashboard: React.FC<DashboardProps> = ({
       }
       if (isSvmSelected && !svmAddress) {
         return; // Wait for SVM address to be derived
+      }
+      if (isEd25519Selected && !ed25519Address) {
+        return;
       }
 
       loadBalance();
@@ -803,9 +910,11 @@ const Dashboard: React.FC<DashboardProps> = ({
     isEvmSelected,
     isSvmSelected,
     isTm2Selected,
+    isEd25519Selected,
     bitcoinAddress,
     evmAddress,
     svmAddress,
+    ed25519Address,
   ]);
 
   const loadBalance = async () => {
@@ -886,9 +995,9 @@ const Dashboard: React.FC<DashboardProps> = ({
       color="white"
       position="relative"
     >
-      {/* Scrollable Content */}
-      <Box flex={1} overflowY="auto" px={5} py={5} pb={14}>
-        <VStack spacing={5} align="stretch">
+      {/* Scrollable Content — vertical only; never shift the card sideways */}
+      <Box flex={1} overflowY="auto" overflowX="hidden" px={5} py={5} pb={14}>
+        <VStack spacing={5} align="stretch" maxW="100%" overflowX="hidden">
           {/* Buy / Sell VDL */}
           <Button
             flex={1}
@@ -1580,8 +1689,8 @@ const Dashboard: React.FC<DashboardProps> = ({
           <Divider borderColor="#2a2a2a" />
 
           {/* Network Selector */}
-          <Box>
-            <HStack justify="space-between" align="center" mb={3}>
+          <Box maxW="100%" overflowX="hidden">
+            <HStack justify="space-between" align="center" mb={2}>
               <HStack spacing={2}>
                 <Text color="gray.400" fontWeight="medium">
                   Network
@@ -1596,111 +1705,107 @@ const Dashboard: React.FC<DashboardProps> = ({
                   onClick={onNetworkManagerOpen}
                 />
               </HStack>
+            </HStack>
+            <Box mb={3} maxW="100%" overflowX="hidden">
               <Tabs
                 size="sm"
                 variant="soft-rounded"
                 index={networkTab}
                 onChange={handleNetworkTabChange}
               >
-                <TabList bg="#141414" borderRadius="full" p={0.5}>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
+                <HorizontalScrollStrip endPad={8}>
+                  <TabList
+                    bg="#141414"
                     borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: '#2a2a2a', color: 'white' }}
+                    p={0.5}
+                    flexWrap="nowrap"
+                    w="max-content"
+                    minW="max-content"
+                    border="none"
                   >
-                    All
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'purple.600', color: 'white' }}
-                  >
-                    Cosmos
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'orange.600', color: 'white' }}
-                  >
-                    UTXO
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'blue.600', color: 'white' }}
-                  >
-                    EVM
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'green.600', color: 'white' }}
-                  >
-                    SVM
-                  </Tab>
-                  <Tab
-                    fontSize="xs"
-                    px={2}
-                    py={1}
-                    borderRadius="full"
-                    color="gray.500"
-                    _selected={{ bg: 'teal.600', color: 'white' }}
-                  >
-                    Gno
-                  </Tab>
-                </TabList>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: '#2a2a2a', color: 'white' }}
+                    >
+                      All
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'purple.600', color: 'white' }}
+                    >
+                      Cosmos
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'orange.600', color: 'white' }}
+                    >
+                      UTXO
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'blue.600', color: 'white' }}
+                    >
+                      EVM
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'green.600', color: 'white' }}
+                    >
+                      SVM
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'teal.600', color: 'white' }}
+                    >
+                      Gno
+                    </Tab>
+                    <Tab
+                      fontSize="xs"
+                      px={2}
+                      py={1}
+                      borderRadius="full"
+                      color="gray.500"
+                      flexShrink={0}
+                      _selected={{ bg: 'cyan.700', color: 'white' }}
+                    >
+                      Ed25519
+                    </Tab>
+                  </TabList>
+                </HorizontalScrollStrip>
               </Tabs>
-            </HStack>
-            <Box position="relative">
-              {/* Fade gradient on right edge */}
-              <Box
-                position="absolute"
-                right={0}
-                top={0}
-                bottom={0}
-                w="40px"
-                bg="linear-gradient(to right, transparent, #0a0a0a)"
-                pointerEvents="none"
-                zIndex={1}
-              />
-              <Box
-                overflowX="auto"
-                overflowY="hidden"
-                maxH="88px"
-                pb={4}
-                pr={10}
-                css={{
-                  '&::-webkit-scrollbar': {
-                    height: '4px',
-                  },
-                  '&::-webkit-scrollbar-track': {
-                    background: '#1a1a1a',
-                    borderRadius: '2px',
-                  },
-                  '&::-webkit-scrollbar-thumb': {
-                    background: '#3a3a3a',
-                    borderRadius: '2px',
-                  },
-                  '&::-webkit-scrollbar-thumb:hover': {
-                    background: '#4a4a4a',
-                  },
-                }}
-              >
+            </Box>
+            <Box maxW="100%" overflowX="hidden">
+              <HorizontalScrollStrip maxH="88px" pb={4} endPad={10}>
                 <Box
                   display="grid"
                   gridTemplateRows="repeat(2, 1fr)"
@@ -1708,6 +1813,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                   gridAutoColumns="max-content"
                   gap={2}
                   minW="max-content"
+                  w="max-content"
                 >
                   {enabledUIChains
                     .filter((network) => {
@@ -1718,6 +1824,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                       if (networkTab === 3) return network.type === 'evm'; // EVM only
                       if (networkTab === 4) return network.type === 'svm'; // SVM only
                       if (networkTab === 5) return network.type === 'tm2'; // Gno.land / tm2
+                      if (networkTab === 6) return network.type === 'ed25519';
                       return true;
                     })
                     .map((network) => {
@@ -1726,6 +1833,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                       const isEvm = network.type === 'evm';
                       const isSvm = network.type === 'svm';
                       const isTm2 = network.type === 'tm2';
+                      const isEd25519 = network.type === 'ed25519';
                       const borderActiveColor = isBitcoin
                         ? 'orange.500'
                         : isEvm
@@ -1734,7 +1842,9 @@ const Dashboard: React.FC<DashboardProps> = ({
                             ? 'green.500'
                             : isTm2
                               ? 'teal.500'
-                              : 'cyan.500';
+                              : isEd25519
+                                ? 'cyan.600'
+                                : 'cyan.500';
                       const borderHoverColor = isBitcoin
                         ? 'orange.400'
                         : isEvm
@@ -1743,7 +1853,9 @@ const Dashboard: React.FC<DashboardProps> = ({
                             ? 'green.400'
                             : isTm2
                               ? 'teal.400'
-                              : 'cyan.400';
+                              : isEd25519
+                                ? 'cyan.500'
+                                : 'cyan.400';
                       return (
                         <Button
                           key={network.id}
@@ -1768,7 +1880,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                       );
                     })}
                 </Box>
-              </Box>
+              </HorizontalScrollStrip>
             </Box>
           </Box>
 
@@ -2063,7 +2175,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                     });
                   }
 
-                  // Sort assets: native first, VDL → CTL → FMC (if beezee), then by balance
+                  // Sort assets: native first, VDL → CTL → FMC → GGE (if beezee), then by balance
                   // Get native denom from chain assets (first asset is always native)
                   const nativeDenom =
                     chainAssets.length > 0
@@ -2086,7 +2198,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                     if (a.denom === nativeDenom && aHasBalance) return -1;
                     if (b.denom === nativeDenom && bHasBalance) return 1;
 
-                    // VDL → CTL → FMC with balance (only for beezee)
+                    // VDL → CTL → FMC → GGE with balance (only for beezee)
                     if (selectedChainId === 'beezee-1') {
                       if (a.denom === VDL_DENOM && aHasBalance) return -1;
                       if (b.denom === VDL_DENOM && bHasBalance) return 1;
@@ -2094,6 +2206,8 @@ const Dashboard: React.FC<DashboardProps> = ({
                       if (b.denom === CTL_DENOM && bHasBalance) return 1;
                       if (a.denom === FMC_DENOM && aHasBalance) return -1;
                       if (b.denom === FMC_DENOM && bHasBalance) return 1;
+                      if (a.denom === GGE_DENOM && aHasBalance) return -1;
+                      if (b.denom === GGE_DENOM && bHasBalance) return 1;
                     }
 
                     // Assets with balance come before zero balance
@@ -2341,6 +2455,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         bitcoinAddress={bitcoinAddress}
         evmAddress={evmAddress}
         svmAddress={svmAddress}
+        ed25519Address={ed25519Address}
       />
 
       {/* Swap Modal */}

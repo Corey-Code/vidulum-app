@@ -136,6 +136,7 @@ Detailed documentation is available in the `docs/` folder:
 - [Adding a UTXO Chain](docs/ADDING_UTXO_CHAIN.md) - Add new Bitcoin-like networks
 - [Adding an EVM Chain](docs/ADDING_EVM_CHAIN.md) - Add new EVM networks
 - [Adding an SVM Chain](docs/ADDING_SVM_CHAIN.md) - Add Solana or SVM-compatible networks
+- [Adding an Ed25519 Chain](docs/ADDING_ED25519_CHAIN.md) - Add Vyrion or other account+nonce Ed25519 networks
 - [Adding a Network Type](docs/ADDING_NETWORK_TYPE.md) - Add a brand-new network family
 
 ## Project Structure
@@ -148,10 +149,12 @@ src/
       bitcoin.ts        - UTXO chain configs
       evm.ts            - Manual EVM overrides
       solana.ts         - SVM chain configs
+      ed25519.ts        - Ed25519 account+nonce chains (Vyrion)
       supported-catalog.ts - User-facing supported-network list
     cosmos/             - Cosmos-specific code
     evm/                - EVM client
     solana/             - Solana RPC client
+    ed25519/            - Vyrion REST client + transfer signing
     storage/            - Encrypted storage
   popup/
     pages/              - Extension and web UI pages

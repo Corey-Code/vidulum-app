@@ -7,6 +7,7 @@ import { getBitcoinClient } from '@/lib/bitcoin/client';
 import { getEvmClient } from '@/lib/evm/client';
 import { getTm2Client } from '@/lib/tm2';
 import { getSolanaClient } from '@/lib/solana';
+import { getEd25519Client } from '@/lib/ed25519';
 import { networkRegistry } from '@/lib/networks';
 import { demoBalances, isDemoSession } from '@/lib/demo/session';
 
@@ -149,6 +150,21 @@ export const useChainStore = create<ChainState>((set, get) => ({
         ];
       } catch (error) {
         console.error(`Failed to fetch Solana balance:`, error);
+        balances = [];
+      }
+    } else if (networkType === 'ed25519') {
+      try {
+        setLoadingStatus({ isLoading: true, message: 'Fetching Vyrion balance...' });
+        const client = getEd25519Client(networkId);
+        const bal = await client.getBalance(address);
+        balances = [
+          {
+            denom: 'vyrn',
+            amount: bal.amount,
+          },
+        ];
+      } catch (error) {
+        console.error(`Failed to fetch Ed25519/Vyrion balance:`, error);
         balances = [];
       }
     } else {

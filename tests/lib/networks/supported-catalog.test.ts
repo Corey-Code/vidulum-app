@@ -39,10 +39,11 @@ describe('Supported network catalog', () => {
     expect(byFamily.evm.some((entry) => entry.id === 'eth-mainnet')).toBe(true);
     expect(byFamily.svm.some((entry) => entry.id === 'solana-mainnet')).toBe(true);
     expect(byFamily.tm2.some((entry) => entry.id === 'gnoland-1')).toBe(true);
+    expect(byFamily.ed25519.some((entry) => entry.id === 'vyrion-mainnet')).toBe(true);
   });
 
   it('uses user-facing family labels', () => {
-    const families: SupportedNetworkFamily[] = ['cosmos', 'utxo', 'evm', 'svm', 'tm2'];
+    const families: SupportedNetworkFamily[] = ['cosmos', 'utxo', 'evm', 'svm', 'tm2', 'ed25519'];
     families.forEach((family) => {
       expect(getSupportedNetworkFamilyLabel(family).length).toBeGreaterThan(0);
       expect(getSupportedNetworkFamilySummary(family).length).toBeGreaterThan(0);
@@ -51,6 +52,9 @@ describe('Supported network catalog', () => {
     expect(getSupportedNetworkFamilySummary('tm2')).toMatch(/rpc\.gno\.land/);
     expect(getSupportedNetworkFamilySummary('tm2')).toMatch(/MsgSend|sends GNOT/i);
     expect(getSupportedNetworkFamilyLabel('tm2')).toMatch(/Tendermint2/);
+    expect(getSupportedNetworkFamilyLabel('ed25519')).toMatch(/Ed25519/);
+    expect(getSupportedNetworkFamilySummary('ed25519')).toMatch(/Vyrion/);
+    expect(getSupportedNetworkFamilySummary('ed25519')).toMatch(/vyrionnet\.com/);
     expect(getSupportedNetworkFamilySummary('utxo')).toMatch(
       /Bitcoin and Litecoin can load balances today/
     );
