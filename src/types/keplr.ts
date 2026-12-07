@@ -1,8 +1,8 @@
 /**
- * Keplr Wallet API Type Definitions
+ * Vidulum inpage provider API type definitions
  *
- * These types define the Keplr-compatible API that dApps expect.
- * Based on @keplr-wallet/types but simplified for our use case.
+ * These types describe the Cosmos wallet surface exposed on window.vidulum.
+ * Shape is based on @keplr-wallet/types but used only for the native Vidulum provider.
  */
 
 export interface Key {

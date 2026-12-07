@@ -9,22 +9,6 @@ import browser from 'webextension-polyfill';
 
 export const FEATURES = {
   /**
-   * Inject window.keplr provider for Keplr-compatible dApps
-   * NOTE: This is now a user-configurable setting in the Settings page.
-   * The runtime value used for injection is read from browser.storage.local by inject.ts.
-   * This flag serves as the default/fallback configuration (e.g. for helpers/UI), and
-   * does not override the user setting stored in browser.storage.local.
-   * Default: false (disabled to avoid conflicts with actual Keplr).
-   */
-  KEPLR_INJECTION: false, // Default/fallback; user-controlled value lives in storage
-
-  /**
-   * Inject window.vidulum provider (our own provider)
-   * This is always available for apps that specifically support Vidulum
-   */
-  VIDULUM_INJECTION: true,
-
-  /**
    * WalletConnect support
    * Future implementation for mobile wallet and cross-device connections
    */
