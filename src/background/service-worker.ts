@@ -9,6 +9,7 @@ import type { ApprovalStatus, StoredApprovalRecord } from '@/types/flows';
 
 // Storage key for connected dApps
 const CONNECTED_DAPPS_KEY = 'connected_dapps';
+const SIDE_PANEL_MENU_ID = 'vidulum-open-side-panel';
 
 void initDeveloperModeLogging();
 
@@ -760,27 +761,8 @@ async function openExtensionPopup(): Promise<void> {
         // openPopup failed (likely no user gesture), fall back to window.create
       }
 
-      // Fallback: Open as a popup window
-      const popupUrl = chrome.runtime.getURL('popup.html');
-      const newWindow = await chrome.windows.create({
-        url: popupUrl,
-        type: 'popup',
-        width: 400,
-        height: 650,
-        focused: true,
-      });
-
-      if (newWindow.id) {
-        popupWindowId = newWindow.id;
-
-        // Listen for window close to reset the ID
-        chrome.windows.onRemoved.addListener(function onRemoved(windowId) {
-          if (windowId === popupWindowId) {
-            popupWindowId = null;
-            chrome.windows.onRemoved.removeListener(onRemoved);
-          }
-        });
-      }
+      // Do not force a standalone popup window: keep action behavior native.
+      // User can click the toolbar icon or use the side panel option instead.
     } catch (error) {
       // Fallback failed - user will need to click the extension icon
       console.error('Failed to open popup:', error);
@@ -911,6 +893,44 @@ async function showSigningApproval(data: any, origin: string = ''): Promise<bool
     void beginApprovalRequest(approval, resolve, reject);
   });
 }
+
+async function registerSidePanelContextMenu(): Promise<void> {
+  if (!chrome.contextMenus) return;
+
+  try {
+    await chrome.contextMenus.remove(SIDE_PANEL_MENU_ID);
+  } catch {
+    // Ignore if the menu was not created yet.
+  }
+
+  chrome.contextMenus.create({
+    id: SIDE_PANEL_MENU_ID,
+    title: 'Open Vidulum in side panel',
+    contexts: ['action'],
+  });
+}
+
+if (chrome.runtime?.onInstalled) {
+  chrome.runtime.onInstalled.addListener(() => {
+    void registerSidePanelContextMenu();
+  });
+}
+
+if (chrome.contextMenus?.onClicked) {
+  chrome.contextMenus.onClicked.addListener((info, tab) => {
+    if (info.menuItemId === SIDE_PANEL_MENU_ID) {
+      const sidePanel = (chrome as typeof chrome & { sidePanel?: any }).sidePanel;
+      if (!sidePanel?.open) return;
+      if (tab?.id !== undefined) {
+        void sidePanel.open({ tabId: tab.id });
+      } else if (tab?.windowId !== undefined) {
+        void sidePanel.open({ windowId: tab.windowId });
+      }
+    }
+  });
+}
+
+void registerSidePanelContextMenu();
 
 // Auto-lock on browser close
 browser.runtime.onSuspend.addListener(() => {
