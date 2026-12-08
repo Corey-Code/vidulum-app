@@ -114,10 +114,14 @@ export function expandNamespacesInputForProposal(
     }
   }
 
+  // Drop chain ids that still have no address after expansion.
+  const cosmosAccounted = [...cosmosIds].filter((id) => cosmosAddressByChainId[id]);
+  const evmAccounted = [...evmIds].filter((id) => evmAddressByChainId[id]);
+
   return {
-    enabledCosmosChainIds: [...cosmosIds],
-    enabledEvmChainIds: [...evmIds],
-    includeSolana,
+    enabledCosmosChainIds: cosmosAccounted,
+    enabledEvmChainIds: evmAccounted,
+    includeSolana: includeSolana && Boolean(solanaAddress),
     accounts: {
       cosmosAddressByChainId,
       evmAddressByChainId,
@@ -169,8 +173,10 @@ export function buildNamespacesInputFromWallet(opts: {
   }
 
   return {
-    enabledCosmosChainIds: cosmosNetworks.map((n) => n.id),
-    enabledEvmChainIds: evmNetworks.map((n) => n.chainId),
+    // Keep chain id lists aligned with accounts — orphan chain ids make
+    // buildApprovedNamespaces reject the session (No accounts provided for chain …).
+    enabledCosmosChainIds: Object.keys(cosmosAddressByChainId),
+    enabledEvmChainIds: Object.keys(evmAddressByChainId).map(Number),
     includeSolana: Boolean(solanaAddress),
     accounts: {
       cosmosAddressByChainId,

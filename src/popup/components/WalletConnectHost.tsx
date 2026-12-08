@@ -84,7 +84,9 @@ const WalletConnectHost: React.FC = () => {
       }
     };
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);    const unsub = subscribeWalletConnectUi((event) => {
+    window.addEventListener('focus', onVisible);
+
+    const unsub = subscribeWalletConnectUi((event) => {
       switch (event.type) {
         case 'session_proposal':
           setProposal(event.proposal);

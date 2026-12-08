@@ -260,6 +260,14 @@ function attachListeners(kit: InstanceType<typeof WalletKit>): void {
       peerUrl: session?.peer?.metadata?.url,
     };
 
+    console.info('[WalletConnect] session_request', {
+      id: event.id,
+      topicPrefix: event.topic.slice(0, 12),
+      method: event.params.request.method,
+      chainId: event.params.chainId,
+      activeSessions: Object.keys(kit.getActiveSessions()).length,
+    });
+
     // Read-only account probes must not wait for a Sign modal — dApps call
     // cosmos_getAccounts immediately after settle while the user is on their tab.
     if (isAutoApprovableWcMethod(event.params.request.method)) {
@@ -292,7 +300,30 @@ export async function initWalletKit(): Promise<InstanceType<typeof WalletKit>> {
 
   walletKitPromise = (async () => {
     const projectId = getWalletConnectProjectId();
-    const core = new Core({ projectId });
+    // Unique storage prefix per JS realm so a second accidental Core cannot share
+    // IndexedDB keys / symkeys with this WalletKit (root cause candidate for
+    // dex.getbze.com crypto.decode on our cosmos_getAccounts replies).
+    const storagePrefix = `vidulum_wc_${projectId.slice(0, 8)}`;
+    const loggerLevel =
+      typeof location !== 'undefined' &&
+      new URLSearchParams(location.search).get('wcDebug') === '1'
+        ? 'debug'
+        : 'error';
+    // Isolate from other WalletConnect clients on this origin. @skip-go/widget
+    // (Swap) embeds AppKit/UniversalProvider which uses the default IndexedDB
+    // keychain; sharing those keys made dex.getbze.com fail crypto.decode on
+    // our cosmos_getAccounts replies. Lazy-loading Swap helps, but keep a
+    // dedicated prefix so Swap+WalletConnect can coexist.
+    const core = new Core({
+      projectId,
+      logger: loggerLevel,
+      customStoragePrefix: storagePrefix,
+    });
+    console.info('[WalletConnect] initWalletKit', {
+      storagePrefix,
+      loggerLevel,
+      projectIdPrefix: projectId.slice(0, 8),
+    });
     const kit = await WalletKit.init({
       core,
       metadata: { ...WALLETCONNECT_METADATA },

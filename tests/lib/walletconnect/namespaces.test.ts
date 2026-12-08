@@ -51,6 +51,22 @@ describe('walletconnect namespaces', () => {
     expect(empty.solana).toBeUndefined();
   });
 
+  it('drops chain ids that lack matching accounts', () => {
+    const partial = buildSupportedNamespaces({
+      enabledCosmosChainIds: ['cosmoshub-4', 'injective-1'],
+      enabledEvmChainIds: [1, 137],
+      includeSolana: false,
+      accounts: {
+        cosmosAddressByChainId: { 'cosmoshub-4': 'cosmos1abc' },
+        evmAddressByChainId: { 1: '0xabc' },
+      },
+    });
+    expect(partial.cosmos?.chains).toEqual(['cosmos:cosmoshub-4']);
+    expect(partial.cosmos?.accounts).toEqual(['cosmos:cosmoshub-4:cosmos1abc']);
+    expect(partial.eip155?.chains).toEqual(['eip155:1']);
+    expect(partial.eip155?.accounts).toEqual(['eip155:1:0xabc']);
+  });
+
   it('gates methods by chain namespace', () => {
     expect(isSupportedWcMethod('cosmos:cosmoshub-4', 'cosmos_signAmino')).toBe(true);
     expect(isSupportedWcMethod('cosmos:cosmoshub-4', 'personal_sign')).toBe(false);
