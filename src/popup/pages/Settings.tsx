@@ -337,7 +337,7 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
                   WalletConnect
                 </Text>
                 <Text fontSize="xs" color="gray.600">
-                  Pair dApps with a wc: URI (Reown WalletKit)
+                  Pair dApps with a wc: URI
                 </Text>
               </VStack>
               <IconButton
