@@ -16,6 +16,7 @@ import {
   WALLETCONNECT_METADATA,
 } from './config';
 import { expandNamespacesInputForProposal } from './accounts';
+import { jsonSafeWcResult } from './cosmosAccounts';
 import {
   approveNamespacesForProposal,
   isAutoApprovableWcMethod,
@@ -33,7 +34,9 @@ import type {
 
 let walletKitPromise: Promise<InstanceType<typeof WalletKit>> | null = null;
 let walletKitInstance: InstanceType<typeof WalletKit> | null = null;
+let walletCore: InstanceType<typeof Core> | null = null;
 let listenersAttached = false;
+let visibilityHookAttached = false;
 
 const uiListeners = new Set<WcUiListener>();
 
@@ -43,6 +46,10 @@ let pendingRequest: WcRequestPayload | null = null;
 /** Optional resolver used when a request is approved from the UI. */
 let signerContextProvider: (() => SignerContext | null) | null = null;
 let namespacesProvider: (() => BuildNamespacesInput | null) | null = null;
+
+/** BeeZee DEX health-check gives refreshAccount only ~2s; keep auto-reply snappy. */
+const AUTO_APPROVE_CONTEXT_RETRIES = 8;
+const AUTO_APPROVE_CONTEXT_DELAY_MS = 50;
 
 function emit(event: WcUiEvent): void {
   for (const listener of uiListeners) {
@@ -58,20 +65,68 @@ function emitSessionsChanged(): void {
   emit({ type: 'sessions_changed', sessions: listActiveSessions() });
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function resolveSignerContextForAutoApprove(): Promise<SignerContext> {
+  for (let attempt = 0; attempt < AUTO_APPROVE_CONTEXT_RETRIES; attempt += 1) {
+    const ctx = signerContextProvider?.();
+    if (ctx) return ctx;
+    await sleep(AUTO_APPROVE_CONTEXT_DELAY_MS);
+  }
+  throw new Error('Wallet is locked or not ready');
+}
+
+/**
+ * Re-open the WalletConnect relay when the wallet UI becomes visible again.
+ * Background tabs often freeze the WebSocket; BeeZee's useWalletHealthCheck then
+ * calls cosmos_getAccounts within ~2s and disconnects if we never answer.
+ */
+export async function ensureWalletConnectRelayOpen(): Promise<void> {
+  const relayer = walletCore?.relayer as
+    | { transportOpen?: () => Promise<void>; restartTransport?: () => Promise<void> }
+    | undefined;
+  if (!relayer) return;
+  try {
+    if (typeof relayer.transportOpen === 'function') {
+      await relayer.transportOpen();
+      return;
+    }
+    if (typeof relayer.restartTransport === 'function') {
+      await relayer.restartTransport();
+    }
+  } catch {
+    // Best-effort — next session_request will surface a real error if still down
+  }
+}
+
+function attachVisibilityRelayHook(): void {
+  if (visibilityHookAttached) return;
+  if (typeof document === 'undefined') return;
+  visibilityHookAttached = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      void ensureWalletConnectRelayOpen();
+    }
+  });
+}
+
 async function respondAutoApprovableRequest(
   kit: InstanceType<typeof WalletKit>,
   request: WcRequestPayload
 ): Promise<void> {
-  const ctx = signerContextProvider?.();
   try {
-    if (!ctx) {
-      throw new Error('Wallet is locked or not ready');
-    }
-    const result = await executeWcRequest(
-      request.params.chainId,
-      request.params.request.method,
-      request.params.request.params,
-      ctx
+    // Make sure the relay is awake before we answer (critical after tab switches).
+    await ensureWalletConnectRelayOpen();
+    const ctx = await resolveSignerContextForAutoApprove();
+    const result = jsonSafeWcResult(
+      await executeWcRequest(
+        request.params.chainId,
+        request.params.request.method,
+        request.params.request.params,
+        ctx
+      )
     );
     await kit.respondSessionRequest({
       topic: request.topic,
@@ -155,7 +210,9 @@ export async function initWalletKit(): Promise<InstanceType<typeof WalletKit>> {
       core,
       metadata: { ...WALLETCONNECT_METADATA },
     });
+    walletCore = core;
     attachListeners(kit);
+    attachVisibilityRelayHook();
     walletKitInstance = kit;
     emitSessionsChanged();
     return kit;

@@ -21,6 +21,7 @@ import {
   approvePendingProposal,
   approvePendingRequest,
   buildNamespacesInputFromWallet,
+  ensureWalletConnectRelayOpen,
   ensureWalletKitStarted,
   getPendingProposal,
   getPendingRequest,
@@ -73,7 +74,15 @@ const WalletConnectHost: React.FC = () => {
       },
     });
 
-    void ensureWalletKitStarted();
+    void ensureWalletKitStarted().then(() => ensureWalletConnectRelayOpen());
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void ensureWalletConnectRelayOpen();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
 
     const unsub = subscribeWalletConnectUi((event) => {
       switch (event.type) {
@@ -99,7 +108,11 @@ const WalletConnectHost: React.FC = () => {
     setProposal(getPendingProposal());
     setRequest(getPendingRequest());
 
-    return unsub;
+    return () => {
+      unsub();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
   }, [unlocked, keyring, selectedAccount, getEnabledNetworks, toast]);
 
   const onApproveProposal = async () => {
@@ -107,6 +120,8 @@ const WalletConnectHost: React.FC = () => {
     try {
       await approvePendingProposal();
       setProposal(null);
+      // DEX immediately probes cosmos_getAccounts; keep the relay hot after settle.
+      void ensureWalletConnectRelayOpen();
       toast({ title: 'Session approved', status: 'success', duration: 2500 });
     } catch (err) {
       toast({
