@@ -42,9 +42,17 @@ export {
   approveNamespacesForProposal,
   summarizeSession,
   isSupportedWcMethod,
+  isAutoApprovableWcMethod,
 } from './namespaces';
 
-export { buildNamespacesInputFromWallet } from './accounts';
+export {
+  buildNamespacesInputFromWallet,
+  expandNamespacesInputForProposal,
+  proposedChainsFromProposal,
+  resolveCosmosWcAddress,
+} from './accounts';
+
+export { WC_AUTO_APPROVE_METHODS } from './config';
 
 export { executeWcRequest, previewRequestAddress, type SignerContext } from './signers';
 

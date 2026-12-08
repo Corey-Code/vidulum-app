@@ -36,6 +36,19 @@ export const SOLANA_WC_METHODS = ['solana_signMessage', 'solana_signTransaction'
 
 export const WC_NAMESPACE_EVENTS = ['chainChanged', 'accountsChanged'] as const;
 
+/**
+ * Session request methods that must be answered without a user prompt.
+ * dApps (e.g. interchain-kit WCCosmosWallet) call cosmos_getAccounts immediately
+ * after session settle; gating them behind a Sign modal drops the connection when
+ * the user has already switched back to the dApp tab.
+ */
+export const WC_AUTO_APPROVE_METHODS = [
+  'cosmos_getAccounts',
+  'eth_accounts',
+  'eth_requestAccounts',
+  'eth_chainId',
+] as const;
+
 /** Neutral user-facing copy when project ID is unset. Env/setup docs stay in README/.env.example. */
 export const MISSING_PROJECT_ID_MESSAGE = 'WalletConnect is currently unavailable.';
 

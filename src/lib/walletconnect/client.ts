@@ -15,7 +15,12 @@ import {
   MISSING_PROJECT_ID_MESSAGE,
   WALLETCONNECT_METADATA,
 } from './config';
-import { approveNamespacesForProposal, summarizeSession } from './namespaces';
+import { expandNamespacesInputForProposal } from './accounts';
+import {
+  approveNamespacesForProposal,
+  isAutoApprovableWcMethod,
+  summarizeSession,
+} from './namespaces';
 import { executeWcRequest, type SignerContext } from './signers';
 import type {
   BuildNamespacesInput,
@@ -53,6 +58,47 @@ function emitSessionsChanged(): void {
   emit({ type: 'sessions_changed', sessions: listActiveSessions() });
 }
 
+async function respondAutoApprovableRequest(
+  kit: InstanceType<typeof WalletKit>,
+  request: WcRequestPayload
+): Promise<void> {
+  const ctx = signerContextProvider?.();
+  try {
+    if (!ctx) {
+      throw new Error('Wallet is locked or not ready');
+    }
+    const result = await executeWcRequest(
+      request.params.chainId,
+      request.params.request.method,
+      request.params.request.params,
+      ctx
+    );
+    await kit.respondSessionRequest({
+      topic: request.topic,
+      response: {
+        id: request.id,
+        jsonrpc: '2.0',
+        result,
+      },
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Request failed';
+    try {
+      await kit.respondSessionRequest({
+        topic: request.topic,
+        response: {
+          id: request.id,
+          jsonrpc: '2.0',
+          error: { code: 5000, message },
+        },
+      });
+    } catch {
+      // Ignore relay errors while reporting the original failure
+    }
+    emit({ type: 'error', message });
+  }
+}
+
 function attachListeners(kit: InstanceType<typeof WalletKit>): void {
   if (listenersAttached) return;
   listenersAttached = true;
@@ -64,13 +110,22 @@ function attachListeners(kit: InstanceType<typeof WalletKit>): void {
 
   kit.on('session_request', (event: WalletKitTypes.SessionRequest) => {
     const session = kit.getActiveSessions()[event.topic];
-    pendingRequest = {
+    const request: WcRequestPayload = {
       topic: event.topic,
       id: event.id,
       params: event.params,
       peerName: session?.peer?.metadata?.name,
       peerUrl: session?.peer?.metadata?.url,
     };
+
+    // Read-only account probes must not wait for a Sign modal — dApps call
+    // cosmos_getAccounts immediately after settle while the user is on their tab.
+    if (isAutoApprovableWcMethod(event.params.request.method)) {
+      void respondAutoApprovableRequest(kit, request);
+      return;
+    }
+
+    pendingRequest = request;
     emit({ type: 'session_request', request: pendingRequest });
   });
 
@@ -151,8 +206,18 @@ export async function approvePendingProposal(): Promise<void> {
   const input = namespacesProvider?.();
   if (!input) throw new Error('Wallet accounts not ready for WalletConnect');
 
+  const ctx = signerContextProvider?.();
+  const expanded = ctx
+    ? expandNamespacesInputForProposal(
+        input,
+        pendingProposal.params,
+        ctx.keyring,
+        ctx.accountIndex
+      )
+    : input;
+
   const kit = await initWalletKit();
-  const namespaces = approveNamespacesForProposal(pendingProposal.params, input);
+  const namespaces = approveNamespacesForProposal(pendingProposal.params, expanded);
   await kit.approveSession({ id: pendingProposal.id, namespaces });
   pendingProposal = null;
   emitSessionsChanged();
