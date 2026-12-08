@@ -5,6 +5,7 @@ import {
   EIP155_WC_METHODS,
   SOLANA_MAINNET_CAIP2,
   SOLANA_WC_METHODS,
+  WC_AUTO_APPROVE_METHODS,
   WC_NAMESPACE_EVENTS,
 } from './config';
 import type { BuildNamespacesInput, WcSessionSummary } from './types';
@@ -132,4 +133,9 @@ export function isSupportedWcMethod(chainId: string, method: string): boolean {
     return (SOLANA_WC_METHODS as readonly string[]).includes(method);
   }
   return false;
+}
+
+/** True when the wallet should answer without showing a Sign modal. */
+export function isAutoApprovableWcMethod(method: string): boolean {
+  return (WC_AUTO_APPROVE_METHODS as readonly string[]).includes(method);
 }

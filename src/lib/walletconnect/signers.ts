@@ -19,7 +19,9 @@ import {
 import { privateKeyToAccount } from 'viem/accounts';
 import { Keypair, Transaction, VersionedTransaction } from '@solana/web3.js';
 import { ed25519 } from '@noble/curves/ed25519.js';
+import * as secp256k1 from '@noble/secp256k1';
 import { ensureBuffer } from '@/lib/buffer-polyfill';
+import { isEthSecpCosmosNetwork } from '@/lib/cosmos/ethsecp256k1';
 import { Keyring } from '@/lib/crypto/keyring';
 import {
   getHealthyEndpoint,
@@ -112,11 +114,26 @@ async function handleCosmosRequest(
       const accounts = ctx.keyring.getAccounts();
       const account = accounts.find((a) => a.accountIndex === ctx.accountIndex) || accounts[0];
       if (!account) throw new Error('No accounts');
+
+      // eth-secp chains (Injective / Evmos) must return the coin-type-60 pubkey that
+      // matches the bech32 address; the cosmos hub pubkey would fail WCCosmosWallet consumers.
+      let pubkey = Buffer.from(account.pubKey).toString('base64');
+      let algo = account.algo || 'secp256k1';
+      if (isEthSecpCosmosNetwork(network)) {
+        const evmAccount = ctx.keyring.getEvmAccount(network.id, ctx.accountIndex);
+        const priv = evmAccount?.privateKey;
+        if (priv?.length) {
+          const ethPub = secp256k1.getPublicKey(priv, true);
+          pubkey = Buffer.from(ethPub).toString('base64');
+          algo = 'secp256k1';
+        }
+      }
+
       return [
         {
           address,
-          algo: account.algo || 'secp256k1',
-          pubkey: Buffer.from(account.pubKey).toString('base64'),
+          algo,
+          pubkey,
         },
       ];
     }

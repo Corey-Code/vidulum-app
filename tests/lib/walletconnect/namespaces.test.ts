@@ -1,9 +1,10 @@
 import {
   buildSupportedNamespaces,
+  isAutoApprovableWcMethod,
   isSupportedWcMethod,
   summarizeSession,
 } from '@/lib/walletconnect/namespaces';
-import { SOLANA_MAINNET_CAIP2 } from '@/lib/walletconnect/config';
+import { SOLANA_MAINNET_CAIP2, WC_AUTO_APPROVE_METHODS } from '@/lib/walletconnect/config';
 
 describe('walletconnect namespaces', () => {
   const input = {
@@ -59,6 +60,16 @@ describe('walletconnect namespaces', () => {
       true
     );
     expect(isSupportedWcMethod('bip122:x', 'anything')).toBe(false);
+  });
+
+  it('auto-approves account probes but not signing methods', () => {
+    for (const method of WC_AUTO_APPROVE_METHODS) {
+      expect(isAutoApprovableWcMethod(method)).toBe(true);
+    }
+    expect(isAutoApprovableWcMethod('cosmos_signAmino')).toBe(false);
+    expect(isAutoApprovableWcMethod('cosmos_signDirect')).toBe(false);
+    expect(isAutoApprovableWcMethod('personal_sign')).toBe(false);
+    expect(isAutoApprovableWcMethod('eth_sendTransaction')).toBe(false);
   });
 
   it('summarizes active sessions', () => {
