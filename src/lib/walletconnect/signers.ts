@@ -29,6 +29,7 @@ import {
   type CosmosNetworkConfig,
   type EvmNetworkConfig,
 } from '@/lib/networks';
+import { formatCosmosGetAccountsResult } from './cosmosAccounts';
 import { isSupportedWcMethod } from './namespaces';
 
 ensureBuffer();
@@ -117,25 +118,20 @@ async function handleCosmosRequest(
 
       // eth-secp chains (Injective / Evmos) must return the coin-type-60 pubkey that
       // matches the bech32 address; the cosmos hub pubkey would fail WCCosmosWallet consumers.
-      let pubkey = Buffer.from(account.pubKey).toString('base64');
-      let algo = account.algo || 'secp256k1';
+      let pubkeyBytes = account.pubKey;
       if (isEthSecpCosmosNetwork(network)) {
         const evmAccount = ctx.keyring.getEvmAccount(network.id, ctx.accountIndex);
         const priv = evmAccount?.privateKey;
         if (priv?.length) {
-          const ethPub = secp256k1.getPublicKey(priv, true);
-          pubkey = Buffer.from(ethPub).toString('base64');
-          algo = 'secp256k1';
+          pubkeyBytes = secp256k1.getPublicKey(priv, true);
         }
       }
 
-      return [
-        {
-          address,
-          algo,
-          pubkey,
-        },
-      ];
+      return formatCosmosGetAccountsResult({
+        address,
+        pubkeyBytes,
+        algo: account.algo,
+      });
     }
     case 'cosmos_signAmino': {
       const p = params as { signerAddress?: string; signDoc?: unknown } | unknown[];

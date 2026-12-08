@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Box, Button, HStack, Text } from '@chakra-ui/react';
 import browser from 'webextension-polyfill';
 import { CTL_DENOM, VDL_DENOM } from '@/lib/bze/denomRewards';
@@ -15,9 +15,13 @@ import Earn from './pages/Earn';
 import DenomEarn from './pages/DenomEarn';
 import StakeHub, { type StakeHubTarget } from './pages/StakeHub';
 import Approval from './pages/Approval';
-import Swap from './pages/Swap';
 import Governance from './pages/Governance';
 import WalletConnectHost from './components/WalletConnectHost';
+
+// Lazy: @skip-go/widget pulls AppKit/WalletConnect into the bundle. Eager import
+// shared the default WC IndexedDB keychain with our WalletKit and broke DEX
+// cosmos_getAccounts (crypto.decode). Keep Swap off the critical WC path.
+const Swap = React.lazy(() => import('./pages/Swap'));
 
 type View =
   | 'loading'
@@ -340,7 +344,11 @@ const App: React.FC = () => {
       {view === 'denom-earn' && (
         <DenomEarn onBack={navigateToStakeHub} initialDenom={denomEarnTarget} />
       )}
-      {view === 'swap' && <Swap onBack={navigateToDashboard} />}
+      {view === 'swap' && (
+        <Suspense fallback={<VidulumLogoLoader />}>
+          <Swap onBack={navigateToDashboard} />
+        </Suspense>
+      )}
       {view === 'governance' && <Governance onBack={navigateToDashboard} />}
       {view === 'approval' && approvalId && (
         <Approval approvalId={approvalId} onComplete={handleApprovalComplete} />

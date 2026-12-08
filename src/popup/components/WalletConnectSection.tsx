@@ -13,7 +13,6 @@ import {
 import {
   describeInvalidWalletConnectUri,
   disconnectSession,
-  ensureWalletKitStarted,
   isValidWalletConnectUri,
   isWalletConnectConfigured,
   listActiveSessions,
@@ -72,25 +71,17 @@ const WalletConnectSection: React.FC<Props> = ({ walletUnlocked }) => {
 
   useEffect(() => {
     if (!configured || !walletUnlocked) return;
-    let cancelled = false;
-    setStarting(true);
-    void ensureWalletKitStarted().then((result) => {
-      if (cancelled) return;
-      setStarting(false);
-      if (!result.ok) {
-        setStartError(result.error);
-        return;
-      }
-      setStartError(null);
-      refreshSessions();
-    });
+    // Subscribe only — WalletKit Core starts on first pairWithUri (not at Settings
+    // open). Early Core init without topics broke cosmos_getAccounts vs BeeZee DEX.
+    setStarting(false);
+    setStartError(null);
+    refreshSessions();
     const unsub = subscribeWalletConnectUi((event) => {
       if (event.type === 'sessions_changed') {
         setSessions(event.sessions);
       }
     });
     return () => {
-      cancelled = true;
       unsub();
     };
   }, [configured, walletUnlocked, refreshSessions]);

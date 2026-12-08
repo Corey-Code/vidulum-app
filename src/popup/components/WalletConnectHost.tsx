@@ -21,10 +21,11 @@ import {
   approvePendingProposal,
   approvePendingRequest,
   buildNamespacesInputFromWallet,
-  ensureWalletKitStarted,
+  ensureWalletConnectRelayOpen,
   getPendingProposal,
   getPendingRequest,
   isWalletConnectConfigured,
+  keepWalletConnectHotAfterApprove,
   rejectPendingProposal,
   rejectPendingRequest,
   setWalletConnectProviders,
@@ -73,7 +74,17 @@ const WalletConnectHost: React.FC = () => {
       },
     });
 
-    void ensureWalletKitStarted();
+    // Do not init WalletKit here at unlock — pairWithUri/ensureWalletKitStarted in
+    // WalletConnectSection starts Core at first pair (matches the live harness that
+    // holds vs dex.getbze.com). Early init-without-topics flirts with bad relay state.
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void ensureWalletConnectRelayOpen();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
 
     const unsub = subscribeWalletConnectUi((event) => {
       switch (event.type) {
@@ -99,7 +110,11 @@ const WalletConnectHost: React.FC = () => {
     setProposal(getPendingProposal());
     setRequest(getPendingRequest());
 
-    return unsub;
+    return () => {
+      unsub();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+    };
   }, [unlocked, keyring, selectedAccount, getEnabledNetworks, toast]);
 
   const onApproveProposal = async () => {
@@ -107,7 +122,15 @@ const WalletConnectHost: React.FC = () => {
     try {
       await approvePendingProposal();
       setProposal(null);
-      toast({ title: 'Session approved', status: 'success', duration: 2500 });
+      // DEX probes cosmos_getAccounts on settle and again ~2s later (health check).
+      // Keep this tab's relay/event loop warm even if focus moves to the dApp.
+      void keepWalletConnectHotAfterApprove();
+      toast({
+        title: 'Session approved',
+        description: 'Keep Vidulum open a few seconds while the dApp finishes connecting.',
+        status: 'success',
+        duration: 4500,
+      });
     } catch (err) {
       toast({
         title: 'Could not approve session',

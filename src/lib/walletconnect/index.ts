@@ -71,7 +71,16 @@ export {
   listActiveSessions,
   disconnectSession,
   ensureWalletKitStarted,
+  ensureWalletConnectRelayOpen,
+  keepWalletConnectHotAfterApprove,
 } from './client';
+
+export {
+  formatCosmosGetAccountsResult,
+  isCompressedSecp256k1PubkeyBase64,
+  jsonSafeWcResult,
+  type CosmosWcAccount,
+} from './cosmosAccounts';
 
 export type {
   WcProposalPayload,

@@ -24,13 +24,15 @@ export function buildSupportedNamespaces(
   const supported: SupportedNamespacesConfig = {};
 
   if (input.enabledCosmosChainIds.length > 0) {
-    const chains = input.enabledCosmosChainIds.map((id) => `cosmos:${id}`);
-    const accounts = input.enabledCosmosChainIds
-      .map((id) => {
-        const addr = input.accounts.cosmosAddressByChainId[id];
-        return addr ? `cosmos:${id}:${addr}` : null;
-      })
-      .filter((a): a is string => Boolean(a));
+    // Only advertise chains we can actually account for — buildApprovedNamespaces
+    // throws "No accounts provided for chain …" when chains[] is a superset of accounts[].
+    const accounted = input.enabledCosmosChainIds.filter(
+      (id) => Boolean(input.accounts.cosmosAddressByChainId[id])
+    );
+    const chains = accounted.map((id) => `cosmos:${id}`);
+    const accounts = accounted.map(
+      (id) => `cosmos:${id}:${input.accounts.cosmosAddressByChainId[id]}`
+    );
 
     if (accounts.length > 0) {
       supported.cosmos = {
@@ -43,13 +45,13 @@ export function buildSupportedNamespaces(
   }
 
   if (input.enabledEvmChainIds.length > 0) {
-    const chains = input.enabledEvmChainIds.map((id) => `eip155:${id}`);
-    const accounts = input.enabledEvmChainIds
-      .map((id) => {
-        const addr = input.accounts.evmAddressByChainId[id];
-        return addr ? `eip155:${id}:${addr}` : null;
-      })
-      .filter((a): a is string => Boolean(a));
+    const accounted = input.enabledEvmChainIds.filter(
+      (id) => Boolean(input.accounts.evmAddressByChainId[id])
+    );
+    const chains = accounted.map((id) => `eip155:${id}`);
+    const accounts = accounted.map(
+      (id) => `eip155:${id}:${input.accounts.evmAddressByChainId[id]}`
+    );
 
     if (accounts.length > 0) {
       supported.eip155 = {
