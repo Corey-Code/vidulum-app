@@ -3,6 +3,8 @@
 interface ImportMetaEnv {
   readonly VIDULUM_FEE_BPS?: string;
   readonly VIDULUM_FEE_BASE_ADDRESS?: string;
+  /** Reown Cloud project ID for WalletConnect v2 (wallet-side WalletKit). */
+  readonly VITE_WALLETCONNECT_PROJECT_ID?: string;
 }
 
 interface ImportMeta {
@@ -16,3 +18,6 @@ interface ImportMeta {
  * - false in extension build (vite.config.js)
  */
 declare const __IS_WEB_BUILD__: boolean;
+
+/** Build-time WalletConnect project ID (see vite.config*. define). */
+declare const __VITE_WALLETCONNECT_PROJECT_ID__: string;

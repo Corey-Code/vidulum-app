@@ -17,6 +17,7 @@ import StakeHub, { type StakeHubTarget } from './pages/StakeHub';
 import Approval from './pages/Approval';
 import Swap from './pages/Swap';
 import Governance from './pages/Governance';
+import WalletConnectHost from './components/WalletConnectHost';
 
 type View =
   | 'loading'
@@ -344,6 +345,7 @@ const App: React.FC = () => {
       {view === 'approval' && approvalId && (
         <Approval approvalId={approvalId} onComplete={handleApprovalComplete} />
       )}
+      <WalletConnectHost />
     </Box>
   );
 };

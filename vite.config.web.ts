@@ -29,6 +29,9 @@ export default defineConfig({
     'process.env': {},
     // Build-time constant to distinguish web app from extension
     __IS_WEB_BUILD__: JSON.stringify(true),
+    __VITE_WALLETCONNECT_PROJECT_ID__: JSON.stringify(
+      process.env.VITE_WALLETCONNECT_PROJECT_ID || ''
+    ),
   },
   optimizeDeps: {
     esbuildOptions: {

@@ -9,8 +9,8 @@ import browser from 'webextension-polyfill';
 
 export const FEATURES = {
   /**
-   * WalletConnect support
-   * Future implementation for mobile wallet and cross-device connections
+   * @deprecated Stub removed — real WalletConnect uses VITE_WALLETCONNECT_PROJECT_ID
+   * and Settings → WalletConnect (URI pairing). Kept false for inject defaults.
    */
   WALLET_CONNECT: false,
 

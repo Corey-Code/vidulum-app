@@ -20,6 +20,6 @@ export default {
   },
   transformIgnorePatterns: [
     // Transform ESM packages (incl. nested uuid under @gnolang/tm2-js-client)
-    'node_modules/(?!(@noble|@scure|@gnolang|uuid)/)',
+    'node_modules/(?!(@noble|@scure|@gnolang|uuid|@walletconnect|@reown|uint8arrays|multiformats)/)',
   ],
 };
