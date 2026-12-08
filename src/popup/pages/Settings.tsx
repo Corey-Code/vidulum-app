@@ -19,12 +19,12 @@ import { EncryptedStorage } from '@/lib/storage/encrypted-storage';
 import { DEMO_MNEMONIC, isDemoSession } from '@/lib/demo/session';
 import { FEATURES } from '@/lib/config/features';
 import { setDeveloperModeLogging } from '@/lib/debug/developerMode';
+import WalletConnectSection from '@/popup/components/WalletConnectSection';
 
 // Settings storage key (must match inject.ts)
 const SETTINGS_KEY = 'vidulum_settings';
 
 interface FeatureSettings {
-  WALLET_CONNECT?: boolean;
   AUTO_OPEN_POPUP?: boolean;
   TX_TRANSLATION?: boolean;
   DEVELOPER_MODE?: boolean;
@@ -35,7 +35,8 @@ interface SettingsProps {
 }
 
 const Settings: React.FC<SettingsProps> = ({ onBack }) => {
-  const { accounts, autoLockMinutes, setAutoLockMinutes, lock } = useWalletStore();
+  const { accounts, autoLockMinutes, setAutoLockMinutes, lock, phase } = useWalletStore();
+  const walletUnlocked = phase.status === 'unlocked' || phase.status === 'demo';
   const toast = useToast();
 
   const skipDemoSave = () => {
@@ -53,12 +54,12 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
 
   // Feature flags state
   const [featureSettings, setFeatureSettings] = useState<FeatureSettings>({
-    WALLET_CONNECT: FEATURES.WALLET_CONNECT,
     AUTO_OPEN_POPUP: FEATURES.AUTO_OPEN_POPUP,
     TX_TRANSLATION: FEATURES.TX_TRANSLATION,
     DEVELOPER_MODE: FEATURES.DEVELOPER_MODE,
   });
   const [featuresExpanded, setFeaturesExpanded] = useState(false);
+  const [walletConnectExpanded, setWalletConnectExpanded] = useState(true);
 
   // Load settings on mount
   useEffect(() => {
@@ -91,13 +92,16 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
           delete settings.features.KEPLR_INJECTION;
           settingsChanged = true;
         }
+        if (settings.features?.WALLET_CONNECT !== undefined) {
+          delete settings.features.WALLET_CONNECT;
+          settingsChanged = true;
+        }
         if (settingsChanged) {
           await browser.storage.local.set({ [SETTINGS_KEY]: settings });
         }
 
         // Load feature settings
         setFeatureSettings({
-          WALLET_CONNECT: settings.features?.WALLET_CONNECT ?? FEATURES.WALLET_CONNECT,
           AUTO_OPEN_POPUP: settings.features?.AUTO_OPEN_POPUP ?? FEATURES.AUTO_OPEN_POPUP,
           TX_TRANSLATION: settings.features?.TX_TRANSLATION ?? FEATURES.TX_TRANSLATION,
           DEVELOPER_MODE: settings.features?.DEVELOPER_MODE ?? FEATURES.DEVELOPER_MODE,
@@ -316,6 +320,43 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
 
           <Divider borderColor="#2a2a2a" />
 
+          {/* WalletConnect (URI pairing + sessions) */}
+          <Box>
+            <HStack
+              justify="space-between"
+              align="center"
+              cursor="pointer"
+              onClick={() => setWalletConnectExpanded(!walletConnectExpanded)}
+              _hover={{ bg: 'rgba(255, 255, 255, 0.02)' }}
+              p={2}
+              borderRadius="md"
+              transition="all 0.2s"
+            >
+              <VStack align="start" spacing={0}>
+                <Text fontSize="sm" color="gray.400">
+                  WalletConnect
+                </Text>
+                <Text fontSize="xs" color="gray.600">
+                  Pair dApps with a wc: URI (Reown WalletKit)
+                </Text>
+              </VStack>
+              <IconButton
+                aria-label="Toggle WalletConnect"
+                icon={walletConnectExpanded ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                variant="ghost"
+                size="sm"
+                color="gray.500"
+              />
+            </HStack>
+            <Collapse in={walletConnectExpanded} animateOpacity>
+              <Box mt={3} pl={2}>
+                <WalletConnectSection walletUnlocked={walletUnlocked} />
+              </Box>
+            </Collapse>
+          </Box>
+
+          <Divider borderColor="#2a2a2a" />
+
           {/* Features Section (Collapsible) */}
           <Box>
             <HStack
@@ -347,26 +388,6 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
 
             <Collapse in={featuresExpanded} animateOpacity>
               <VStack spacing={3} align="stretch" mt={3} pl={2}>
-                {/* WalletConnect */}
-                <HStack justify="space-between" align="center">
-                  <VStack align="start" spacing={0} flex={1}>
-                    <Text fontSize="sm" color="white">
-                      WalletConnect
-                    </Text>
-                    <Text fontSize="xs" color="gray.500">
-                      Mobile wallet & cross-device support
-                    </Text>
-                  </VStack>
-                  <Switch
-                    colorScheme="cyan"
-                    isChecked={featureSettings.WALLET_CONNECT}
-                    onChange={(e) => handleFeatureToggle('WALLET_CONNECT', e.target.checked)}
-                    isDisabled={loadingSettings}
-                  />
-                </HStack>
-
-                <Divider borderColor="#1a1a1a" />
-
                 {/* Auto Open Popup */}
                 <HStack justify="space-between" align="center">
                   <VStack align="start" spacing={0} flex={1}>

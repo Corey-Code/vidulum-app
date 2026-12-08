@@ -12,6 +12,9 @@ export default defineConfig({
   define: {
     // Build-time constant to distinguish extension from web app
     __IS_WEB_BUILD__: JSON.stringify(false),
+    __VITE_WALLETCONNECT_PROJECT_ID__: JSON.stringify(
+      process.env.VITE_WALLETCONNECT_PROJECT_ID || ''
+    ),
   },
   build: {
     outDir: 'dist',

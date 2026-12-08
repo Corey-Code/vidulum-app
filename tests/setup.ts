@@ -7,6 +7,10 @@
 import '@testing-library/jest-dom';
 import { TextEncoder, TextDecoder } from 'util';
 
+// Mirror Vite define for WalletConnect project ID (empty in unit tests)
+(globalThis as { __VITE_WALLETCONNECT_PROJECT_ID__?: string }).__VITE_WALLETCONNECT_PROJECT_ID__ =
+  process.env.VITE_WALLETCONNECT_PROJECT_ID || '';
+
 // Polyfill TextEncoder/TextDecoder for jsdom
 if (typeof global.TextEncoder === 'undefined') {
   global.TextEncoder = TextEncoder;

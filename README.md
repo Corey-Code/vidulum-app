@@ -76,8 +76,22 @@ Eclipse, Solana Devnet, and Solana Testnet are defined in config but disabled by
 - Multi-chain swaps via Skip.go
 - Solana (SVM) addresses and balances
 - EVM and Bitcoin-like (UTXO) account views
+- WalletConnect v2 wallet-side pairing (Reown WalletKit) via Settings → paste `wc:` URI
 
 Supported networks were last reviewed in September 2026.
+
+## WalletConnect (Reown WalletKit)
+
+Vidulum can act as a **WalletConnect v2 wallet** (pairing / sessions / signing). Keys stay in Vidulum’s keyring; WalletKit is only the relay layer.
+
+1. Create a project at [cloud.reown.com](https://cloud.reown.com) and copy the **Project ID**.
+2. Set `VITE_WALLETCONNECT_PROJECT_ID` (see `.env.example`) and rebuild (`npm run build` / `npm run build:web`).
+3. Unlock the wallet → **Settings → WalletConnect** → paste a `wc:` URI from a dApp → **Pair** → approve the session.
+4. Keep the side panel or web wallet open while using the dApp so session requests can be approved.
+
+If the project ID is missing, Settings shows a clear configuration message and pairing is disabled.
+
+Supported request methods (scoped to existing signers): Cosmos `cosmos_getAccounts` / `cosmos_signAmino` / `cosmos_signDirect`; EVM `personal_sign` / `eth_signTypedData(_v4)` / `eth_sendTransaction` (plus accounts/chainId helpers); Solana `solana_signMessage` / `solana_signTransaction`.
 
 ## Installation
 
@@ -111,6 +125,9 @@ npm run build
 ## Development
 
 ```bash
+# Optional: copy env template and set WalletConnect project ID
+cp .env.example .env.local
+
 # Development build with watch (extension)
 npm run dev
 
