@@ -15,14 +15,32 @@ export default defineConfig({
   // In dev mode, Vite serves `${root}/index.html` at `/`.
   // Our web entry lives under src/web, so set root accordingly.
   root: resolve(__dirname, 'src/web'),
-  plugins: [react(), nodePolyfills({ protocolImports: true })],
+  plugins: [
+    react(),
+    // Exclude Node `crypto` polyfill: WalletConnect/Reown session encryption must use
+    // the browser WebCrypto path. Polyfilling `crypto` made dex.getbze.com fail
+    // crypto.decode on our cosmos_getAccounts replies (Node WalletKit hybrid OK).
+    nodePolyfills({ protocolImports: true, exclude: ['crypto'] }),
+  ],
   resolve: {
     alias: {
       '@': resolve(__dirname, './src'),
-      // Some deps (e.g. @cosmjs/*) expect Node's crypto; use browser polyfill for web.
-      crypto: 'crypto-browserify',
+      // Do NOT alias `crypto` → crypto-browserify here. That shadow breaks
+      // @walletconnect/@reown session encryption in the browser (dApps then log
+      // crypto.decode / "failed to process an inbound message"). CosmJS and other
+      // Node-crypto callers are covered by vite-plugin-node-polyfills below.
       'webextension-polyfill': resolve(__dirname, './src/platform/webextension-polyfill-web.ts'),
     },
+    // Multiple optimized WC chunks were observed under .vite/deps; duplicate Core
+    // instances break session encryption (wallet encrypts with one copy, dApp
+    // cannot decode). Force a single module instance.
+    dedupe: [
+      '@walletconnect/core',
+      '@walletconnect/types',
+      '@walletconnect/utils',
+      '@walletconnect/sign-client',
+      '@reown/walletkit',
+    ],
   },
   define: {
     global: 'globalThis',

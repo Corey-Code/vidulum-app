@@ -22,7 +22,6 @@ import {
   approvePendingRequest,
   buildNamespacesInputFromWallet,
   ensureWalletConnectRelayOpen,
-  ensureWalletKitStarted,
   getPendingProposal,
   getPendingRequest,
   isWalletConnectConfigured,
@@ -75,7 +74,9 @@ const WalletConnectHost: React.FC = () => {
       },
     });
 
-    void ensureWalletKitStarted().then(() => ensureWalletConnectRelayOpen());
+    // Do not init WalletKit here at unlock — pairWithUri/ensureWalletKitStarted in
+    // WalletConnectSection starts Core at first pair (matches the live harness that
+    // holds vs dex.getbze.com). Early init-without-topics flirts with bad relay state.
 
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
@@ -83,9 +84,7 @@ const WalletConnectHost: React.FC = () => {
       }
     };
     document.addEventListener('visibilitychange', onVisible);
-    window.addEventListener('focus', onVisible);
-
-    const unsub = subscribeWalletConnectUi((event) => {
+    window.addEventListener('focus', onVisible);    const unsub = subscribeWalletConnectUi((event) => {
       switch (event.type) {
         case 'session_proposal':
           setProposal(event.proposal);

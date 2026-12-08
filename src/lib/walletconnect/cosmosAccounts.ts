@@ -65,10 +65,10 @@ export function formatCosmosGetAccountsResult(input: {
     throw new Error('cosmos_getAccounts: missing pubkey bytes');
   }
 
-  const pubkey =
-    typeof Buffer !== 'undefined'
-      ? Buffer.from(pubkeyBytes).toString('base64')
-      : btoa(String.fromCharCode(...pubkeyBytes));
+  // Prefer btoa in browsers — Vite's Buffer polyfill has produced WC payloads the
+  // DEX cannot decrypt (crypto.decode / empty getAccounts error). Node tests still
+  // have btoa via polyfill or Buffer; both must yield identical standard base64.
+  const pubkey = btoa(String.fromCharCode(...pubkeyBytes));
   if (!isCompressedSecp256k1PubkeyBase64(pubkey)) {
     throw new Error(
       `cosmos_getAccounts: pubkey must be compressed secp256k1 base64 (got ${pubkeyBytes.length} bytes)`
