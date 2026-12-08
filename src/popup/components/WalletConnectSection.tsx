@@ -114,14 +114,9 @@ const WalletConnectSection: React.FC<Props> = ({ walletUnlocked }) => {
 
   if (!configured) {
     return (
-      <Box bg="#111" borderRadius="md" p={3} borderWidth="1px" borderColor="#222">
-        <Text fontSize="sm" color="orange.300" fontWeight="medium">
-          WalletConnect unavailable
-        </Text>
-        <Text fontSize="xs" color="gray.500" mt={1}>
-          {MISSING_PROJECT_ID_MESSAGE}
-        </Text>
-      </Box>
+      <Text fontSize="xs" color="gray.500">
+        {MISSING_PROJECT_ID_MESSAGE}
+      </Text>
     );
   }
 

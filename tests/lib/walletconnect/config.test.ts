@@ -18,9 +18,9 @@ describe('walletconnect config', () => {
     const { getWalletConnectProjectId, isWalletConnectConfigured, MISSING_PROJECT_ID_MESSAGE } =
       await import('@/lib/walletconnect/config');
 
-    expect(typeof MISSING_PROJECT_ID_MESSAGE).toBe('string');
-    expect(MISSING_PROJECT_ID_MESSAGE).toMatch(/VITE_WALLETCONNECT_PROJECT_ID/);
-    // In Jest, import.meta.env.VITE_WALLETCONNECT_PROJECT_ID is typically undefined
+    expect(MISSING_PROJECT_ID_MESSAGE).toBe('WalletConnect is currently unavailable.');
+    expect(MISSING_PROJECT_ID_MESSAGE).not.toMatch(/VITE_|rebuild|Reown Cloud|environment/i);
+    // In Jest, the WalletConnect project ID global is typically empty
     expect(getWalletConnectProjectId()).toBe('');
     expect(isWalletConnectConfigured()).toBe(false);
   });

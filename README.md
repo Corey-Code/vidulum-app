@@ -89,7 +89,7 @@ Vidulum can act as a **WalletConnect v2 wallet** (pairing / sessions / signing).
 3. Unlock the wallet → **Settings → WalletConnect** → paste a `wc:` URI from a dApp → **Pair** → approve the session.
 4. Keep the side panel or web wallet open while using the dApp so session requests can be approved.
 
-If the project ID is missing, Settings shows a clear configuration message and pairing is disabled.
+If the project ID is missing, Settings shows a neutral “WalletConnect is currently unavailable.” note and pairing stays disabled (no env-var instructions in the UI).
 
 Supported request methods (scoped to existing signers): Cosmos `cosmos_getAccounts` / `cosmos_signAmino` / `cosmos_signDirect`; EVM `personal_sign` / `eth_signTypedData(_v4)` / `eth_sendTransaction` (plus accounts/chainId helpers); Solana `solana_signMessage` / `solana_signTransaction`.
 

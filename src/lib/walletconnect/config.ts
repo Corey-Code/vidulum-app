@@ -36,8 +36,8 @@ export const SOLANA_WC_METHODS = ['solana_signMessage', 'solana_signTransaction'
 
 export const WC_NAMESPACE_EVENTS = ['chainChanged', 'accountsChanged'] as const;
 
-export const MISSING_PROJECT_ID_MESSAGE =
-  'WalletConnect is not configured. Set VITE_WALLETCONNECT_PROJECT_ID in your environment (Reown Cloud project ID) and rebuild.';
+/** Neutral user-facing copy when project ID is unset. Env/setup docs stay in README/.env.example. */
+export const MISSING_PROJECT_ID_MESSAGE = 'WalletConnect is currently unavailable.';
 
 /**
  * Read the Reown/WalletConnect Cloud project ID.
