@@ -76,7 +76,7 @@ Eclipse, Solana Devnet, and Solana Testnet are defined in config but disabled by
 - Multi-chain swaps via Skip.go
 - Solana (SVM) addresses and balances
 - EVM and Bitcoin-like (UTXO) account views
-- WalletConnect v2 wallet-side pairing (Reown WalletKit) via Settings → paste `wc:` URI
+- WalletConnect v2 wallet-side pairing (Reown WalletKit) via Settings → paste `wc:` URI or scan a QR
 
 Supported networks were last reviewed in September 2026.
 
@@ -86,8 +86,10 @@ Vidulum can act as a **WalletConnect v2 wallet** (pairing / sessions / signing).
 
 1. Create a project at [cloud.reown.com](https://cloud.reown.com) and copy the **Project ID**.
 2. Set `VITE_WALLETCONNECT_PROJECT_ID` (see `.env.example`) and rebuild (`npm run build` / `npm run build:web`).
-3. Unlock the wallet → **Settings → WalletConnect** → paste a `wc:` URI from a dApp → **Pair** → approve the session.
+3. Unlock the wallet → **Settings → WalletConnect** → paste a `wc:` URI from a dApp, or use **Scan QR from screen** / upload or paste a screenshot / optional camera scan → **Pair** → approve the session.
 4. Keep the side panel or web wallet open while using the dApp so session requests can be approved.
+
+QR pairing notes: the extension prefers capturing the active tab (so the popup can stay open); the web app uses screen capture (`getDisplayMedia`). Camera scan uses `getUserMedia` and may prompt for permission.
 
 If the project ID is missing, Settings shows a neutral “WalletConnect is currently unavailable.” note and pairing stays disabled (no env-var instructions in the UI).
 
