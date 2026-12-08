@@ -72,6 +72,7 @@ export {
   disconnectSession,
   ensureWalletKitStarted,
   ensureWalletConnectRelayOpen,
+  keepWalletConnectHotAfterApprove,
 } from './client';
 
 export {

@@ -51,6 +51,14 @@ let namespacesProvider: (() => BuildNamespacesInput | null) | null = null;
 const AUTO_APPROVE_CONTEXT_RETRIES = 8;
 const AUTO_APPROVE_CONTEXT_DELAY_MS = 50;
 
+/**
+ * After session approve the dApp immediately probes cosmos_getAccounts, then again
+ * ~2s later (BeeZee useWalletHealthCheck). Keep the relay + event loop warm so a
+ * just-backgrounded wallet tab still answers within that budget.
+ */
+const POST_APPROVE_KEEPALIVE_MS = 4000;
+const POST_APPROVE_KEEPALIVE_TICK_MS = 100;
+
 function emit(event: WcUiEvent): void {
   for (const listener of uiListeners) {
     try {
@@ -112,21 +120,34 @@ function attachVisibilityRelayHook(): void {
   });
 }
 
+async function waitForActiveSessionTopic(
+  kit: InstanceType<typeof WalletKit>,
+  topic: string,
+  attempts: number = 20,
+  delayMs: number = 25
+): Promise<void> {
+  for (let i = 0; i < attempts; i += 1) {
+    if (kit.getActiveSessions()[topic]) return;
+    await sleep(delayMs);
+  }
+}
+
 async function respondAutoApprovableRequest(
   kit: InstanceType<typeof WalletKit>,
   request: WcRequestPayload
 ): Promise<void> {
+  const method = request.params.request.method;
+  const chainId = request.params.chainId;
+  const t0 = Date.now();
   try {
+    // Session keys must be active before we encrypt a response — otherwise the dApp
+    // logs "failed to process an inbound message" (crypto.decode) and drops us.
+    await waitForActiveSessionTopic(kit, request.topic);
     // Make sure the relay is awake before we answer (critical after tab switches).
     await ensureWalletConnectRelayOpen();
     const ctx = await resolveSignerContextForAutoApprove();
     const result = jsonSafeWcResult(
-      await executeWcRequest(
-        request.params.chainId,
-        request.params.request.method,
-        request.params.request.params,
-        ctx
-      )
+      await executeWcRequest(chainId, method, request.params.request.params, ctx)
     );
     await kit.respondSessionRequest({
       topic: request.topic,
@@ -136,8 +157,28 @@ async function respondAutoApprovableRequest(
         result,
       },
     });
+    // Structured for live E2E console capture (no secrets — pubkey is public).
+    console.info('[WalletConnect] auto-respond ok', {
+      method,
+      chainId,
+      latencyMs: Date.now() - t0,
+      resultPreview:
+        method === 'cosmos_getAccounts' && Array.isArray(result) && result[0]
+          ? {
+              address: (result[0] as { address?: string }).address,
+              algo: (result[0] as { algo?: string }).algo,
+              pubkeyLen: String((result[0] as { pubkey?: string }).pubkey || '').length,
+            }
+          : undefined,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Request failed';
+    console.info('[WalletConnect] auto-respond fail', {
+      method,
+      chainId,
+      latencyMs: Date.now() - t0,
+      message,
+    });
     try {
       await kit.respondSessionRequest({
         topic: request.topic,
@@ -153,7 +194,6 @@ async function respondAutoApprovableRequest(
     emit({ type: 'error', message });
   }
 }
-
 function attachListeners(kit: InstanceType<typeof WalletKit>): void {
   if (listenersAttached) return;
   listenersAttached = true;
@@ -278,6 +318,22 @@ export async function approvePendingProposal(): Promise<void> {
   await kit.approveSession({ id: pendingProposal.id, namespaces });
   pendingProposal = null;
   emitSessionsChanged();
+  // Stay responsive for the dApp's settle + health-check getAccounts probes.
+  void keepWalletConnectHotAfterApprove();
+}
+
+/**
+ * Pulse the relay for a few seconds after approve so cosmos_getAccounts is answered
+ * even if the user immediately switches back to the dApp tab.
+ */
+export async function keepWalletConnectHotAfterApprove(
+  durationMs: number = POST_APPROVE_KEEPALIVE_MS
+): Promise<void> {
+  const end = Date.now() + durationMs;
+  while (Date.now() < end) {
+    await ensureWalletConnectRelayOpen();
+    await sleep(POST_APPROVE_KEEPALIVE_TICK_MS);
+  }
 }
 
 export async function rejectPendingProposal(): Promise<void> {

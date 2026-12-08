@@ -54,18 +54,24 @@ export function formatCosmosGetAccountsResult(input: {
   if (!input.address || typeof input.address !== 'string') {
     throw new Error('cosmos_getAccounts: missing address');
   }
-  if (!(input.pubkeyBytes instanceof Uint8Array) || input.pubkeyBytes.length === 0) {
+  const raw = input.pubkeyBytes as Uint8Array | ArrayLike<number> | null | undefined;
+  const pubkeyBytes =
+    raw instanceof Uint8Array
+      ? raw
+      : raw && typeof (raw as ArrayLike<number>).length === 'number'
+        ? Uint8Array.from(raw as ArrayLike<number>)
+        : null;
+  if (!pubkeyBytes || pubkeyBytes.length === 0) {
     throw new Error('cosmos_getAccounts: missing pubkey bytes');
   }
 
   const pubkey =
     typeof Buffer !== 'undefined'
-      ? Buffer.from(input.pubkeyBytes).toString('base64')
-      : btoa(String.fromCharCode(...input.pubkeyBytes));
-
+      ? Buffer.from(pubkeyBytes).toString('base64')
+      : btoa(String.fromCharCode(...pubkeyBytes));
   if (!isCompressedSecp256k1PubkeyBase64(pubkey)) {
     throw new Error(
-      `cosmos_getAccounts: pubkey must be compressed secp256k1 base64 (got ${input.pubkeyBytes.length} bytes)`
+      `cosmos_getAccounts: pubkey must be compressed secp256k1 base64 (got ${pubkeyBytes.length} bytes)`
     );
   }
 

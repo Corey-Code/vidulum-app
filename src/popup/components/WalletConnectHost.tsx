@@ -26,6 +26,7 @@ import {
   getPendingProposal,
   getPendingRequest,
   isWalletConnectConfigured,
+  keepWalletConnectHotAfterApprove,
   rejectPendingProposal,
   rejectPendingRequest,
   setWalletConnectProviders,
@@ -120,9 +121,15 @@ const WalletConnectHost: React.FC = () => {
     try {
       await approvePendingProposal();
       setProposal(null);
-      // DEX immediately probes cosmos_getAccounts; keep the relay hot after settle.
-      void ensureWalletConnectRelayOpen();
-      toast({ title: 'Session approved', status: 'success', duration: 2500 });
+      // DEX probes cosmos_getAccounts on settle and again ~2s later (health check).
+      // Keep this tab's relay/event loop warm even if focus moves to the dApp.
+      void keepWalletConnectHotAfterApprove();
+      toast({
+        title: 'Session approved',
+        description: 'Keep Vidulum open a few seconds while the dApp finishes connecting.',
+        status: 'success',
+        duration: 4500,
+      });
     } catch (err) {
       toast({
         title: 'Could not approve session',
