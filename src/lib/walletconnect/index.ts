@@ -16,6 +16,28 @@ export {
 } from './uri';
 
 export {
+  WC_QR_MESSAGES,
+  walletConnectUriFromDecodedText,
+  decodeQrTextFromImageData,
+  walletConnectUriFromImageData,
+  pairWalletConnectFromImageData,
+  type WcQrDecodeResult,
+  type WcQrDecodeFailureReason,
+} from './qr';
+
+export {
+  scanWalletConnectQrFromScreen,
+  scanWalletConnectQrFromFile,
+  scanWalletConnectQrFromClipboardImage,
+  startCameraStream,
+  stopMediaStream,
+  scanWalletConnectQrFromVideo,
+  describeCameraError,
+  type WcQrScanResult,
+  type WcQrCaptureError,
+} from './qrCapture';
+
+export {
   buildSupportedNamespaces,
   approveNamespacesForProposal,
   summarizeSession,
