@@ -289,8 +289,9 @@ export const NOSO_MAINNET: BitcoinNetworkConfig = {
  *
  * Data API: wattxchange indexer (not Esplora). Leave `apiUrls` empty and use
  * `HthClient` in `src/lib/bitcoin/hth-client.ts` for balance/history.
- * Tip may be stale; UTXO list / broadcast / fee endpoints were not available
- * on the public indexer when added.
+ * Tip may be stale. **Sending is not enabled**: no public UTXO / fee /
+ * broadcast API survived live probes (see `hth-client.ts` header). Wire a
+ * trusted indexer or RPC when Corey provides one — do not invent UTXOs.
  */
 export const HTH_MAINNET: BitcoinNetworkConfig = {
   id: 'hth-mainnet',

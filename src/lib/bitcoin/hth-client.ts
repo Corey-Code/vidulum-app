@@ -5,13 +5,22 @@
  * not Esplora and not classic Insight. Verified live paths:
  *   GET /api/status
  *   GET /api/address/{address}          — balance in HTH (8 dp)
- *   GET /api/address/{address}/txs      — compact history
+ *   GET /api/address/{address}/txs      — compact history (deltas only)
  *   GET /api/txs?address=…              — alternate history list
  *   GET /api/blocks?limit=1             — tip metadata
  *
- * Missing on the public host (live-checked): UTXO list, fee estimates,
- * and transaction broadcast. Those methods throw so callers do not treat
- * empty Esplora failures as success.
+ * Sending is blocked: live probes found no public UTXO list, fee estimate,
+ * or broadcast endpoint (Insight/Iquidus/Blockbook/Esplora/Electrum-style
+ * paths on wattxchange all 404; `/api/tx/{txid}` returns 500 and cannot be
+ * used to reconstruct UTXOs; seed-node RPC 9998 closed; no public ElectrumX;
+ * historical explorers dead). Direct P2P broadcast is not viable from the
+ * web/extension host. getUTXOs / broadcastTransaction throw on purpose —
+ * do not fake spendable inputs.
+ *
+ * To enable send, Corey needs a trusted path such as: extend the wattxchange
+ * indexer (WTX ord-api shape: GET /address/:a/utxo + POST /tx), host
+ * Insight/Blockbook/ElectrumX, or expose authenticated helpthehomelessd RPC
+ * (`scantxoutset` / `getaddressutxos` + `sendrawtransaction`, RPC port 9998).
  *
  * BitcoinClient must not point apiUrls at this host — leave them empty and
  * route hth-mainnet through getBitcoinClient → this adapter.
