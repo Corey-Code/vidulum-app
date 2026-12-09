@@ -58,8 +58,10 @@ describe('Supported network catalog', () => {
     expect(getSupportedNetworkFamilySummary('utxo')).toMatch(
       /Bitcoin and Litecoin can load balances today/
     );
+    expect(getSupportedNetworkFamilySummary('utxo')).toMatch(/WhatsOnChain/);
+    expect(getSupportedNetworkFamilySummary('utxo')).toMatch(/Bitcoin SV/);
     expect(getSupportedNetworkFamilySummary('utxo')).toMatch(
-      /CipherScan, Ravencoin Explorer, OKLink, Flux Blockbook/
+      /CipherScan, Ravencoin Explorer, OKLink, Flux Blockbook, WhatsOnChain/
     );
     expect(getSupportedNetworkFamilySummary('utxo')).toMatch(
       /dogechain\.info, explorer\.runonflux\.io, and explorer\.nosocoin\.com/

@@ -21,7 +21,12 @@ export type {
 // Network configurations (manual overrides only - most come from auto-generated registries)
 export { BEEZEE_TESTNET, COSMOS_NETWORKS } from './cosmos';
 
-export { BITCOIN_MAINNET, BITCOIN_TESTNET, BITCOIN_NETWORKS } from './bitcoin';
+export {
+  BITCOIN_MAINNET,
+  BITCOIN_TESTNET,
+  BSV_MAINNET,
+  BITCOIN_NETWORKS,
+} from './bitcoin';
 
 export { EVM_NETWORKS } from './evm';
 
