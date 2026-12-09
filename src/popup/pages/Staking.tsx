@@ -40,6 +40,7 @@ import {
   formatCommission,
   formatVotingPower,
 } from '@/lib/cosmos/staking';
+import { calculateValidatorAPR, fetchChainAPR } from '@/lib/cosmos/apr';
 
 // Fetch REStake compatible validators from restake.app registry
 async function fetchRestakeValidators(chainName: string): Promise<Set<string>> {
@@ -76,49 +77,6 @@ function getRestakeChainName(chainId: string): string {
   return mapping[chainId] || chainId.split('-')[0];
 }
 
-// Fetch chain inflation/staking APR
-async function fetchChainAPR(restEndpoint: string): Promise<number> {
-  try {
-    // Try to fetch inflation rate
-    const inflationRes = await fetch(`${restEndpoint}/cosmos/mint/v1beta1/inflation`);
-    if (inflationRes.ok) {
-      const inflationData = await inflationRes.json();
-      const inflation = parseFloat(inflationData.inflation || '0');
-      // Base APR is inflation rate (assuming 100% bonded, actual is higher)
-      return inflation * 100;
-    }
-  } catch (e) {
-    console.warn('Failed to fetch inflation:', e);
-  }
-
-  try {
-    // Fallback: try annual provisions / bonded tokens
-    const [provisionsRes, poolRes] = await Promise.all([
-      fetch(`${restEndpoint}/cosmos/mint/v1beta1/annual_provisions`),
-      fetch(`${restEndpoint}/cosmos/staking/v1beta1/pool`),
-    ]);
-
-    if (provisionsRes.ok && poolRes.ok) {
-      const provisionsData = await provisionsRes.json();
-      const poolData = await poolRes.json();
-      const provisions = parseFloat(provisionsData.annual_provisions || '0');
-      const bondedTokens = parseFloat(poolData.pool?.bonded_tokens || '1');
-      return (provisions / bondedTokens) * 100;
-    }
-  } catch (e) {
-    console.warn('Failed to fetch provisions/pool:', e);
-  }
-
-  // Default APR estimate if we can't fetch
-  return 10; // 10% default
-}
-
-// Calculate validator APR based on base APR and commission
-function calculateValidatorAPR(baseAPR: number, commissionRate: string): number {
-  const commission = parseFloat(commissionRate);
-  return baseAPR * (1 - commission);
-}
-
 interface StakingProps {
   onBack: () => void;
 }
@@ -133,7 +91,7 @@ const Staking: React.FC<StakingProps> = ({ onBack }) => {
   const [rewards, setRewards] = useState<{ denom: string; amount: string }[]>([]);
   const [unbonding, setUnbonding] = useState<UnbondingDelegation[]>([]);
   const [availableBalance, setAvailableBalance] = useState('0');
-  const [baseAPR, setBaseAPR] = useState<number>(10); // Default 10% APR
+  const [baseAPR, setBaseAPR] = useState<number | null>(null);
   const [restakeValidators, setRestakeValidators] = useState<Set<string>>(new Set());
   const [validatorPage, setValidatorPage] = useState(0); // Pagination for validators
   const VALIDATORS_PER_PAGE = 50;
@@ -519,12 +477,13 @@ const Staking: React.FC<StakingProps> = ({ onBack }) => {
                           (v) => v.operatorAddress === d.delegation.validatorAddress
                         );
                         const amount = parseInt(d.balance.amount) / Math.pow(10, decimals);
-                        const validatorAPR = validator
-                          ? calculateValidatorAPR(
-                              baseAPR,
-                              validator.commission.commissionRates.rate
-                            )
-                          : 0;
+                        const validatorAPR =
+                          baseAPR != null && validator
+                            ? calculateValidatorAPR(
+                                baseAPR,
+                                validator.commission.commissionRates.rate
+                              )
+                            : null;
                         const hasRestake = restakeValidators.has(d.delegation.validatorAddress);
 
                         return (
@@ -555,7 +514,7 @@ const Staking: React.FC<StakingProps> = ({ onBack }) => {
                                   {formatAmount(amount.toFixed(6))} {symbol}
                                 </Text>
                               </VStack>
-                              {validator?.commission && (
+                              {validatorAPR != null && validator?.commission && (
                                 <Tooltip
                                   label={`Commission: ${formatCommission(
                                     validator.commission.commissionRates.rate
@@ -563,7 +522,7 @@ const Staking: React.FC<StakingProps> = ({ onBack }) => {
                                   hasArrow
                                 >
                                   <Badge colorScheme="green" fontSize="xs">
-                                    {validatorAPR.toFixed(1)}% APR
+                                    {validatorAPR.toFixed(2)}% APR
                                   </Badge>
                                 </Tooltip>
                               )}
@@ -608,10 +567,13 @@ const Staking: React.FC<StakingProps> = ({ onBack }) => {
                         const actualIndex = validatorPage * VALIDATORS_PER_PAGE + index;
                         const myDelegation = getValidatorDelegation(v.operatorAddress);
                         const hasDelegation = parseFloat(myDelegation) > 0;
-                        const validatorAPR = calculateValidatorAPR(
-                          baseAPR,
-                          v.commission.commissionRates.rate
-                        );
+                        const validatorAPR =
+                          baseAPR != null
+                            ? calculateValidatorAPR(
+                                baseAPR,
+                                v.commission.commissionRates.rate
+                              )
+                            : null;
                         const hasRestake = restakeValidators.has(v.operatorAddress);
 
                         return (
@@ -654,16 +616,18 @@ const Staking: React.FC<StakingProps> = ({ onBack }) => {
                                     <Text color="gray.500" fontSize="xs">
                                       {formatVotingPower(v.tokens, decimals)} {symbol}
                                     </Text>
-                                    <Tooltip
-                                      label={`Commission: ${formatCommission(
-                                        v.commission.commissionRates.rate
-                                      )}`}
-                                      hasArrow
-                                    >
-                                      <Badge colorScheme="green" fontSize="2xs">
-                                        {validatorAPR.toFixed(1)}% APR
-                                      </Badge>
-                                    </Tooltip>
+                                    {validatorAPR != null && (
+                                      <Tooltip
+                                        label={`Commission: ${formatCommission(
+                                          v.commission.commissionRates.rate
+                                        )}`}
+                                        hasArrow
+                                      >
+                                        <Badge colorScheme="green" fontSize="2xs">
+                                          {validatorAPR.toFixed(2)}% APR
+                                        </Badge>
+                                      </Tooltip>
+                                    )}
                                   </HStack>
                                 </VStack>
                               </HStack>
@@ -748,13 +712,15 @@ const Staking: React.FC<StakingProps> = ({ onBack }) => {
                     )}
                   </HStack>
                   <HStack spacing={3} mt={1}>
-                    <Badge colorScheme="green" fontSize="xs">
-                      {calculateValidatorAPR(
-                        baseAPR,
-                        selectedValidator.commission.commissionRates.rate
-                      ).toFixed(1)}
-                      % APR
-                    </Badge>
+                    {baseAPR != null && (
+                      <Badge colorScheme="green" fontSize="xs">
+                        {calculateValidatorAPR(
+                          baseAPR,
+                          selectedValidator.commission.commissionRates.rate
+                        ).toFixed(2)}
+                        % APR
+                      </Badge>
+                    )}
                     <Text color="gray.500" fontSize="xs">
                       Commission:{' '}
                       {formatCommission(selectedValidator.commission.commissionRates.rate)}
