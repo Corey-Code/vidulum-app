@@ -101,6 +101,15 @@ export const UTXO_NETWORKS = {
     wif: 0xcc,
     coinType: 5, // Uses Dash's coin type
   },
+  // Help The Homeless (HTH) - h addresses (Dash lineage)
+  // coinType 231 = chainparams nExtCoinType / SLIP-0044 (Mining Game uses 5)
+  'hth-mainnet': {
+    name: 'Help The Homeless',
+    pubKeyHash: 0x64, // h addresses (100)
+    scriptHash: 0x28, // 40
+    wif: 0xe4, // 228
+    coinType: 231,
+  },
 } as const;
 
 export type UtxoNetworkId = keyof typeof UTXO_NETWORKS;

@@ -7,6 +7,7 @@
  */
 
 import { networkRegistry, BitcoinNetworkConfig, fetchWithFailover } from '@/lib/networks';
+import { getHthClient, isHthNetworkId, type HthClient } from './hth-client';
 
 // UTXO structure
 export interface UTXO {
@@ -240,7 +241,14 @@ export class BitcoinClient {
 // Create singleton instances for each network
 const bitcoinClients: Map<string, BitcoinClient> = new Map();
 
-export function getBitcoinClient(networkId: string = 'bitcoin-mainnet'): BitcoinClient {
+/** Esplora BitcoinClient, or HTH wattxchange indexer adapter. */
+export type UtxoApiClient = BitcoinClient | HthClient;
+
+export function getBitcoinClient(networkId: string = 'bitcoin-mainnet'): UtxoApiClient {
+  if (isHthNetworkId(networkId)) {
+    return getHthClient();
+  }
+
   let client = bitcoinClients.get(networkId);
   if (!client) {
     client = new BitcoinClient(networkId);

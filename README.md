@@ -40,8 +40,9 @@ Cosmos networks are sourced from the [Cosmos Chain Registry](https://github.com/
 | Ritocoin  | ritocoin-mainnet  | RITO   | R... (P2PKH)        | Enabled |
 | BitcoinZ  | bitcoinz-mainnet  | BTCZ   | t1... (Transparent) | Enabled |
 | NOSO      | noso-mainnet      | NOSO   | X... (P2PKH)        | Enabled |
+| HTH       | hth-mainnet       | HTH    | h... (P2PKH)        | Enabled |
 
-Bitcoin and Litecoin load balances through Esplora APIs (Blockstream, Mempool.space, Litecoin Space). Other Bitcoin-like networks still show addresses. Explorer links use current hosts (CipherScan, Ravencoin Explorer, OKLink, Flux Blockbook, BitcoinZ). Retired sites such as dogechain.info, explorer.runonflux.io, and explorer.nosocoin.com were removed. Ritocoin and NOSO no longer have public address explorers after the lull.
+Bitcoin and Litecoin load balances through Esplora APIs (Blockstream, Mempool.space, Litecoin Space). HTH loads balances through the wattxchange indexer (not Esplora; chain tip may be stale; UTXO list and broadcast are not available on that API). Other Bitcoin-like networks still show addresses. Explorer links use current hosts (CipherScan, Ravencoin Explorer, OKLink, Flux Blockbook, BitcoinZ, HTH Explorer). Retired sites such as dogechain.info, explorer.runonflux.io, and explorer.nosocoin.com were removed. Ritocoin and NOSO no longer have public address explorers after the lull.
 
 ### EVM Chains
 
