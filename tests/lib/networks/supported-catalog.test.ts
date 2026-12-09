@@ -68,6 +68,9 @@ describe('Supported network catalog', () => {
       /current public RPCs \(PublicNode, DRPC/
     );
     expect(getSupportedNetworkFamilySummary('evm')).toMatch(
+      /Altcoinchain \(alt-mainnet, chain ID 2330\)/
+    );
+    expect(getSupportedNetworkFamilySummary('evm')).toMatch(
       /snowscan\.xyz/
     );
     expect(getSupportedNetworkFamilySummary('evm')).toMatch(

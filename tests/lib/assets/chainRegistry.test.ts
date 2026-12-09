@@ -138,6 +138,21 @@ describe('Chain Registry', () => {
         expect(assets.length).toBe(1);
         expect(assets[0].symbol).toBe('ETH');
       });
+
+      it('should return native ALT for Altcoinchain with registry logo', async () => {
+        const assets = await fetchChainAssets('alt-mainnet');
+
+        expect(assets.length).toBe(1);
+        expect(assets[0]).toMatchObject({
+          symbol: 'ALT',
+          name: 'Altcoin',
+          denom: 'wei',
+          decimals: 18,
+        });
+        expect(assets[0].logoUrl).toContain(
+          'QmYwHmGC9CRVcKo1LSesqxU31SDj9vk2iQxcFjQArzhix4'
+        );
+      });
     });
 
     describe('SVM chains (static assets)', () => {

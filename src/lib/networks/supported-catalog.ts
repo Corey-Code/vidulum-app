@@ -18,7 +18,7 @@ export interface SupportedNetworkEntry {
   family: SupportedNetworkFamily;
 }
 
-export const SUPPORTED_NETWORK_CATALOG_REVIEWED_AT = '2026-12-06';
+export const SUPPORTED_NETWORK_CATALOG_REVIEWED_AT = '2026-12-09';
 
 export const SUPPORTED_NETWORK_CATALOG: readonly SupportedNetworkEntry[] = [
   { id: 'beezee-1', name: 'BeeZee', symbol: 'BZE', family: 'cosmos' },
@@ -43,6 +43,7 @@ export const SUPPORTED_NETWORK_CATALOG: readonly SupportedNetworkEntry[] = [
   { id: 'pol-mainnet', name: 'Polygon', symbol: 'POL', family: 'evm' },
   { id: 'base-mainnet', name: 'Base', symbol: 'ETH', family: 'evm' },
   { id: 'arb1-mainnet', name: 'Arbitrum One', symbol: 'ETH', family: 'evm' },
+  { id: 'alt-mainnet', name: 'Altcoinchain', symbol: 'ALT', family: 'evm' },
 
   { id: 'solana-mainnet', name: 'Solana', symbol: 'SOL', family: 'svm' },
 
@@ -79,7 +80,7 @@ export function getSupportedNetworkFamilySummary(family: SupportedNetworkFamily)
     case 'utxo':
       return 'Bitcoin and Litecoin can load balances today. Other Bitcoin-like networks still show your address. Explorer links use current hosts (CipherScan, Ravencoin Explorer, OKLink, Flux Blockbook); retired sites such as dogechain.info, explorer.runonflux.io, and explorer.nosocoin.com were removed.';
     case 'evm':
-      return 'Ethereum and compatible networks load balances through current public RPCs (PublicNode, DRPC, and official chain endpoints). Retired leftover hosts such as snowscan.xyz were removed. Earlier leftover 1rpc.io/sepolia, leftover 1rpc.io/eth, moonriver.unitedbloc.com, Sepolia.org RPCs, zkevm.polygonscan.com, Cloudflare Ethereum, Ankr public RPC, and BlastAPI hops stay denylisted.';
+      return 'Ethereum and compatible networks load balances through current public RPCs (PublicNode, DRPC, and official chain endpoints). Altcoinchain (alt-mainnet, chain ID 2330) uses verified thirdweb public hops after leftover wattxchange and altcoinchain.org RPCs failed. Retired leftover hosts such as snowscan.xyz were removed. Earlier leftover 1rpc.io/sepolia, leftover 1rpc.io/eth, moonriver.unitedbloc.com, Sepolia.org RPCs, zkevm.polygonscan.com, Cloudflare Ethereum, Ankr public RPC, and BlastAPI hops stay denylisted.';
     case 'svm':
       return 'Solana mainnet balances load through current public RPCs (official Solana and PublicNode). Explorer links use SolanaFM after leftover explorer.solana.com started returning a Vercel Security Checkpoint 429. Retired or key-gated hosts such as Ankr public RPC and Solana dRPC were removed.';
     case 'tm2':
