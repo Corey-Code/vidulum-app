@@ -282,6 +282,17 @@ const evmAssets: Record<string, RegistryAsset[]> = {
       coingeckoId: 'ethereum',
     },
   ],
+  'alt-mainnet': [
+    {
+      symbol: 'ALT',
+      name: 'Altcoin',
+      denom: 'wei',
+      decimals: 18,
+      // ethereum-lists icon ipfs://QmYwHmGC9CRVcKo1LSesqxU31SDj9vk2iQxcFjQArzhix4
+      logoUrl:
+        'https://raw.githubusercontent.com/ethereum-lists/chains/master/_data/iconsDownload/QmYwHmGC9CRVcKo1LSesqxU31SDj9vk2iQxcFjQArzhix4',
+    },
+  ],
   'cro-mainnet': [
     {
       symbol: 'CRO',
