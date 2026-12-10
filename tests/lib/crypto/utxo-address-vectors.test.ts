@@ -138,6 +138,16 @@ describe('UTXO address vectors (other-wallet interoperability)', () => {
       expect(got.path).toBe("m/44'/5'/0'/0/0");
       expect(got.address).toBe('XoJA8qE3N2Y3jMLEtZ3vcN42qseZ8LvFf5');
     });
+
+    it("Bitcoin SV legacy m/44'/236'/0'/0/0 (P2PKH 1…)", async () => {
+      const got = await deriveAddress(seed, 'bsv-mainnet', 'p2pkh', 0);
+      expect(got.path).toBe("m/44'/236'/0'/0/0");
+      expect(got.address.startsWith('1')).toBe(true);
+      // Distinct from BTC BIP44 account-0 (coin type 0) — ElectrumSV type-0 risk.
+      const btcLegacy = await deriveAddress(seed, 'bitcoin-mainnet', 'p2pkh', 0);
+      expect(got.address).not.toBe(btcLegacy.address);
+      expect(got.path).not.toBe(btcLegacy.path);
+    });
   });
 
   describe('Keyring uses the same account-0 addresses as other wallets', () => {

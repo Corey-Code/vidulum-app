@@ -101,6 +101,14 @@ export const UTXO_NETWORKS = {
     wif: 0xcc,
     coinType: 5, // Uses Dash's coin type
   },
+  // Bitcoin SV - P2PKH only (same version bytes as BTC legacy; no bech32)
+  'bsv-mainnet': {
+    name: 'Bitcoin SV',
+    pubKeyHash: 0x00,
+    scriptHash: 0x05,
+    wif: 0x80,
+    coinType: 236,
+  },
 } as const;
 
 export type UtxoNetworkId = keyof typeof UTXO_NETWORKS;

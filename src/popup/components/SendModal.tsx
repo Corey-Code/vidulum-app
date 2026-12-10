@@ -198,8 +198,12 @@ const SendModal: React.FC<SendModalProps> = ({
     if (isBitcoin && isOpen) {
       const fetchFees = async () => {
         try {
-          // Only fetch from API for Bitcoin mainnet/testnet
-          if (chainId === 'bitcoin-mainnet' || chainId === 'bitcoin-testnet') {
+          // Esplora (BTC/LTC test/main) and BSV WhatsOnChain adapter expose fee estimates.
+          if (
+            chainId === 'bitcoin-mainnet' ||
+            chainId === 'bitcoin-testnet' ||
+            chainId === 'bsv-mainnet'
+          ) {
             const client = getBitcoinClient(chainId);
             const fees = await client.getFeeEstimates();
             const feeAmount = fees.halfHourFee * 140;

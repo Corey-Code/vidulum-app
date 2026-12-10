@@ -272,6 +272,35 @@ export const NOSO_MAINNET: BitcoinNetworkConfig = {
 };
 
 // ============================================================================
+// Bitcoin SV (BSV)
+// ============================================================================
+
+// Bitcoin SV Mainnet — legacy P2PKH only (no SegWit/bech32). Addresses share
+// BTC version bytes (1…); disambiguate via network context. WhatsOnChain is
+// not Esplora, so apiUrls stays empty and BsvClient adapts the indexer.
+export const BSV_MAINNET: BitcoinNetworkConfig = {
+  id: 'bsv-mainnet',
+  name: 'Bitcoin SV',
+  type: 'bitcoin',
+  enabled: true,
+  symbol: 'BSV',
+  decimals: 8,
+  coinType: 236, // BIP44 / SLIP-0044
+  network: 'mainnet',
+  apiUrls: [],
+  addressType: 'p2pkh',
+  usesForkIdSighash: true,
+  addressPrefix: {
+    pubKeyHash: 0x00, // same as Bitcoin legacy
+    scriptHash: 0x05,
+  },
+  explorerUrl: 'https://whatsonchain.com',
+  explorerAccountPath: '/address/{address}',
+  explorerTxPath: '/tx/{txHash}',
+  logoUrl: 'https://coin-images.coingecko.com/coins/images/6799/large/BSV.png',
+};
+
+// ============================================================================
 // All UTXO networks for registration
 // ============================================================================
 
@@ -286,4 +315,5 @@ export const BITCOIN_NETWORKS: BitcoinNetworkConfig[] = [
   BITCOINZ_MAINNET,
   DOGECOIN_MAINNET,
   NOSO_MAINNET,
+  BSV_MAINNET,
 ];
