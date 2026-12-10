@@ -34,6 +34,8 @@ export const DEPRECATED_UTXO_ENDPOINT_HOSTS = [
 export const INCOMPATIBLE_UTXO_API_HOSTS = [
   'blockcypher.com',
   'dogechain.info',
+  // Wattxchange UTXO indexer (HTH and siblings): custom JSON, not Esplora paths.
+  'hth-api.wattxchange.app',
 ] as const;
 
 export const ESPLORA_UTXO_NETWORK_IDS = [

@@ -36,6 +36,7 @@ export const SUPPORTED_NETWORK_CATALOG: readonly SupportedNetworkEntry[] = [
   { id: 'ritocoin-mainnet', name: 'Ritocoin', symbol: 'RITO', family: 'utxo' },
   { id: 'bitcoinz-mainnet', name: 'BitcoinZ', symbol: 'BTCZ', family: 'utxo' },
   { id: 'noso-mainnet', name: 'NOSO', symbol: 'NOSO', family: 'utxo' },
+  { id: 'hth-mainnet', name: 'Help The Homeless', symbol: 'HTH', family: 'utxo' },
 
   { id: 'eth-mainnet', name: 'Ethereum', symbol: 'ETH', family: 'evm' },
   { id: 'oeth-mainnet', name: 'OP Mainnet', symbol: 'ETH', family: 'evm' },
@@ -77,7 +78,7 @@ export function getSupportedNetworkFamilySummary(family: SupportedNetworkFamily)
     case 'cosmos':
       return 'Staking, IBC transfers, and Cosmos assets load through current public RPC and LCD hosts. Advertised Injective (injective-1) uses ethsecp256k1 / coin type 60 addresses (inj1…) with 18-decimal INJ; its EVM surface (chain id 1776) shares the same state and is not listed separately to avoid double-counting. Retired leftover official uquad Injective and dYdX hops (injective.rpc.uquad.org 401 without an API key; dydx.rpc.uquad.org 502) were removed. Earlier leftover Juno Lavender.Five hops, leftover Celestia lunaroasis LCD, leftover dYdX Polkachu dao hosts, leftover Injective Polkachu hops (timeout), leftover Kujira and Stargaze hops, Autostake 404 hops, Evmos, official Neutron, ezstaking.dev, itastakers.com, and setten.io hops stay denylisted. Explorer links use current hosts (Mintscan, ATOMScan, BeeZee Explorer); retired leftover explorers such as ezstaking.app, finder.kujira.app, and explorers.guru were removed.';
     case 'utxo':
-      return 'Bitcoin and Litecoin can load balances today. Other Bitcoin-like networks still show your address. Explorer links use current hosts (CipherScan, Ravencoin Explorer, OKLink, Flux Blockbook); retired sites such as dogechain.info, explorer.runonflux.io, and explorer.nosocoin.com were removed.';
+      return 'Bitcoin and Litecoin can load balances today. HTH can load balances through the wattxchange indexer (not Esplora; tip may be stale). HTH sending stays disabled until a trusted UTXO + broadcast API or RPC is provided. Other Bitcoin-like networks still show your address. Explorer links use current hosts (CipherScan, Ravencoin Explorer, OKLink, Flux Blockbook, HTH Explorer); retired sites such as dogechain.info, explorer.runonflux.io, and explorer.nosocoin.com were removed.';
     case 'evm':
       return 'Ethereum and compatible networks load balances through current public RPCs (PublicNode, DRPC, and official chain endpoints). Retired leftover hosts such as snowscan.xyz were removed. Earlier leftover 1rpc.io/sepolia, leftover 1rpc.io/eth, moonriver.unitedbloc.com, Sepolia.org RPCs, zkevm.polygonscan.com, Cloudflare Ethereum, Ankr public RPC, and BlastAPI hops stay denylisted.';
     case 'svm':

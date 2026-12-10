@@ -272,6 +272,51 @@ export const NOSO_MAINNET: BitcoinNetworkConfig = {
 };
 
 // ============================================================================
+// Help The Homeless Coin (HTH) — Dash lineage
+// ============================================================================
+
+/**
+ * HTH mainnet.
+ *
+ * Derivation default: BIP44 coin type **231** (`m/44'/231'/0'/0/0`).
+ * Sources: `nExtCoinType = 231` in HTHcoin/helpthehomelesscoin `chainparams.cpp`,
+ * and SLIP-0044. The WATTx Mining Game HD wallet instead uses Dash's
+ * `m/44'/5'/0'/0/0` for HTH payouts — same seed yields a different address.
+ * This app has no cheap UI toggle for alternate coin types (only the
+ * vidulum/standard address-style switch for SegWit vs legacy indexing);
+ * changing to coin type 5 would be a one-line `coinType` edit if Mining Game
+ * interoperability is required.
+ *
+ * Data API: wattxchange indexer (not Esplora). Leave `apiUrls` empty and use
+ * `HthClient` in `src/lib/bitcoin/hth-client.ts` for balance/history.
+ * Tip may be stale. **Sending is not enabled**: no public UTXO / fee /
+ * broadcast API survived live probes (see `hth-client.ts` header). Wire a
+ * trusted indexer or RPC when Corey provides one — do not invent UTXOs.
+ */
+export const HTH_MAINNET: BitcoinNetworkConfig = {
+  id: 'hth-mainnet',
+  name: 'Help The Homeless',
+  type: 'bitcoin',
+  enabled: true,
+  symbol: 'HTH',
+  decimals: 8,
+  coinType: 231, // SLIP-0044 + HTH chainparams nExtCoinType (not Mining Game's 5)
+  network: 'mainnet',
+  // Wattxchange indexer is not Esplora — BitcoinClient must not call it directly.
+  apiUrls: [],
+  addressType: 'p2pkh', // h... addresses
+  addressPrefix: {
+    pubKeyHash: 0x64, // 100 — addresses start with h
+    scriptHash: 0x28, // 40
+  },
+  logoUrl: 'https://hth-exp.wattxchange.app/hth-logo.png',
+  // SPA uses hash routes (path /address and /tx 404 without #/).
+  explorerUrl: 'https://hth-exp.wattxchange.app',
+  explorerAccountPath: '/#/address/{address}',
+  explorerTxPath: '/#/tx/{txHash}',
+};
+
+// ============================================================================
 // All UTXO networks for registration
 // ============================================================================
 
@@ -286,4 +331,5 @@ export const BITCOIN_NETWORKS: BitcoinNetworkConfig[] = [
   BITCOINZ_MAINNET,
   DOGECOIN_MAINNET,
   NOSO_MAINNET,
+  HTH_MAINNET,
 ];
