@@ -12,6 +12,7 @@
     "build:popup": "vite build",
     "dev:web": "bash scripts/dev-web.sh",
     "build:web": "vite build --config vite.config.web.ts",
+    "generate:legal-pages": "node scripts/generate-legal-pages.mjs --out dist-web",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",
     "android:debug": "npm run build:web && npx cap sync android && cd android && ./gradlew assembleDebug",

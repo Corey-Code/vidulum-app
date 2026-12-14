@@ -138,7 +138,7 @@ const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
           <XIcon boxSize={6} />
         </Link>
         <Link
-          href="https://github.com/Corey-Code/vidulum-app/blob/develop/TERMS_OF_USE.md"
+          href="https://vidulum.app/terms"
           isExternal
           color="white"
           opacity={0.7}
@@ -148,7 +148,7 @@ const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
           Terms of Use
         </Link>
         <Link
-          href="https://github.com/Corey-Code/vidulum-app/blob/develop/PRIVACY_POLICY.md"
+          href="https://vidulum.app/privacy"
           isExternal
           color="white"
           opacity={0.7}

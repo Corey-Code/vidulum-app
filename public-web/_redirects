@@ -1,1 +1,11 @@
+# Legal pages: serve static HTML (generated at build time). Listed before the SPA fallback
+# so /terms and /privacy are never rewritten to the wallet index.html.
+/terms /terms/index.html 200
+/terms/ /terms/index.html 200
+/terms.html /terms/index.html 200
+/privacy /privacy/index.html 200
+/privacy/ /privacy/index.html 200
+/privacy.html /privacy/index.html 200
+
+# SPA fallback for the wallet app (must stay last).
 /* /index.html 200
