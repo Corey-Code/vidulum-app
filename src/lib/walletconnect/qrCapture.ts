@@ -5,6 +5,7 @@
 import {
   WC_QR_MESSAGES,
   walletConnectUriFromImageData,
+  walletConnectUriFromImageDataAsync,
   type WcQrDecodeResult,
 } from './qr';
 
@@ -231,7 +232,7 @@ export async function scanWalletConnectQrFromScreen(): Promise<WcQrScanResult> {
 export async function scanWalletConnectQrFromFile(file: File): Promise<WcQrScanResult> {
   try {
     const imageData = await imageDataFromFile(file);
-    return walletConnectUriFromImageData(imageData);
+    return walletConnectUriFromImageDataAsync(imageData);
   } catch (err) {
     return {
       ok: false,

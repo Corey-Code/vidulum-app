@@ -19,7 +19,9 @@ export {
   WC_QR_MESSAGES,
   walletConnectUriFromDecodedText,
   decodeQrTextFromImageData,
+  decodeQrTextFromImageDataWithRetries,
   walletConnectUriFromImageData,
+  walletConnectUriFromImageDataAsync,
   pairWalletConnectFromImageData,
   type WcQrDecodeResult,
   type WcQrDecodeFailureReason,
@@ -36,6 +38,11 @@ export {
   type WcQrScanResult,
   type WcQrCaptureError,
 } from './qrCapture';
+
+export {
+  scanWalletConnectQrFromNativeCamera,
+  scanWalletConnectQrFromNativeGallery,
+} from './nativeCameraQr';
 
 export {
   buildSupportedNamespaces,
