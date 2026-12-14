@@ -1,8 +1,17 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
-import { ChakraProvider, extendTheme, Flex, HStack, Link, Icon } from '@chakra-ui/react';
+import {
+  ChakraProvider,
+  extendTheme,
+  Flex,
+  HStack,
+  Link,
+  Icon,
+} from '@chakra-ui/react';
+import { StatusBar, Style } from '@capacitor/status-bar';
 import App from '@/popup/App';
 import { initDeveloperModeLogging } from '@/lib/debug/developerMode';
+import { isNativePlatform } from '@/platform/native';
 
 // GitHub icon (simple SVG path)
 const GitHubIcon: React.FC<{ boxSize?: string | number }> = ({ boxSize = 5 }) => (
@@ -41,92 +50,133 @@ const theme = extendTheme({
 
 void initDeveloperModeLogging();
 
-/**
- * Web-specific wrapper that makes the app look like a native app embedded in a page.
- * Adds a subtle gradient background and frames the app in a card with rounded corners + shadow.
- */
-const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Flex
-    minH="100vh"
-    w="100%"
-    direction="column"
-    align="center"
-    justify="flex-start"
-    bg="linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%)"
-    pt={{ base: 3, md: 8 }}
-    px={{ base: 0, md: 6 }}
-    pb={{ base: 0, md: 6 }}
-  >
-    {/* Social + legal links */}
-    <HStack
-      spacing={{ base: 3, md: 4 }}
-      mb={{ base: 3, md: 4 }}
-      px={{ base: 3, md: 0 }}
-      flexWrap="wrap"
-      justify="center"
-      fontSize={{ base: 'sm', md: 'md' }}
-      flexShrink={0}
-    >
-      <Link
-        href="https://github.com/corey-code/vidulum-app"
-        isExternal
-        color="white"
-        opacity={0.7}
-        _hover={{ opacity: 1 }}
-        aria-label="GitHub"
-      >
-        <GitHubIcon boxSize={6} />
-      </Link>
-      <Link
-        href="https://x.com/VidulumApp"
-        isExternal
-        color="white"
-        opacity={0.7}
-        _hover={{ opacity: 1 }}
-        aria-label="X"
-      >
-        <XIcon boxSize={6} />
-      </Link>
-      <Link
-        href="https://github.com/Corey-Code/vidulum-app/blob/develop/TERMS_OF_USE.md"
-        isExternal
-        color="white"
-        opacity={0.7}
-        _hover={{ opacity: 1, textDecoration: 'underline' }}
-        fontWeight="medium"
-      >
-        Terms of Use
-      </Link>
-      <Link
-        href="https://github.com/Corey-Code/vidulum-app/blob/develop/PRIVACY_POLICY.md"
-        isExternal
-        color="white"
-        opacity={0.7}
-        _hover={{ opacity: 1, textDecoration: 'underline' }}
-        fontWeight="medium"
-      >
-        Privacy Policy
-      </Link>
-    </HStack>
+const isNative = isNativePlatform();
 
-    {/* App Card */}
+async function configureNativeChrome(): Promise<void> {
+  if (!isNative) return;
+  try {
+    await StatusBar.setOverlaysWebView({ overlay: true });
+    await StatusBar.setStyle({ style: Style.Dark });
+    await StatusBar.setBackgroundColor({ color: '#00000000' });
+    await StatusBar.hide();
+  } catch {
+    // Plugin unavailable in some preview contexts.
+  }
+}
+
+/**
+ * Web wrapper: browser keeps social/legal header + card frame.
+ * Capacitor native is edge-to-edge; those links live under Settings → About & Legal.
+ */
+const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [nativeReady, setNativeReady] = useState(!isNative);
+
+  useEffect(() => {
+    if (!isNative) return;
+    void configureNativeChrome().finally(() => setNativeReady(true));
+  }, []);
+
+  if (isNative) {
+    return (
+      <Flex
+        minH="100dvh"
+        w="100%"
+        direction="column"
+        bg="#0a0a0a"
+        pt="env(safe-area-inset-top, 0px)"
+        pb="env(safe-area-inset-bottom, 0px)"
+        pl="env(safe-area-inset-left, 0px)"
+        pr="env(safe-area-inset-right, 0px)"
+        opacity={nativeReady ? 1 : 0.99}
+      >
+        <Flex direction="column" w="100%" flex="1" minH={0} overflow="auto" bg="#0a0a0a">
+          {children}
+        </Flex>
+      </Flex>
+    );
+  }
+
+  return (
     <Flex
-      direction="column"
+      minH="100vh"
       w="100%"
-      maxW="400px"
-      flex="1"
-      minH={{ base: 0, md: '700px' }}
-      maxH={{ base: 'none', md: '85vh' }}
-      overflow="auto"
-      borderRadius={{ base: 0, md: 'xl' }}
-      boxShadow={{ base: 'none', md: '0 25px 50px -12px rgba(0, 0, 0, 0.6)' }}
-      border={{ base: 'none', md: '1px solid rgba(255, 255, 255, 0.1)' }}
-      bg="#0a0a0a"
+      direction="column"
+      align="center"
+      justify="flex-start"
+      bg="linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%)"
+      pt={{ base: 3, md: 8 }}
+      px={{ base: 0, md: 6 }}
+      pb={{ base: 0, md: 6 }}
     >
-      {children}
+      <HStack
+        spacing={{ base: 3, md: 4 }}
+        mb={{ base: 3, md: 4 }}
+        px={{ base: 3, md: 0 }}
+        flexWrap="wrap"
+        justify="center"
+        fontSize={{ base: 'sm', md: 'md' }}
+        flexShrink={0}
+      >
+        <Link
+          href="https://github.com/corey-code/vidulum-app"
+          isExternal
+          color="white"
+          opacity={0.7}
+          _hover={{ opacity: 1 }}
+          aria-label="GitHub"
+        >
+          <GitHubIcon boxSize={6} />
+        </Link>
+        <Link
+          href="https://x.com/VidulumApp"
+          isExternal
+          color="white"
+          opacity={0.7}
+          _hover={{ opacity: 1 }}
+          aria-label="X"
+        >
+          <XIcon boxSize={6} />
+        </Link>
+        <Link
+          href="https://github.com/Corey-Code/vidulum-app/blob/develop/TERMS_OF_USE.md"
+          isExternal
+          color="white"
+          opacity={0.7}
+          _hover={{ opacity: 1, textDecoration: 'underline' }}
+          fontWeight="medium"
+        >
+          Terms of Use
+        </Link>
+        <Link
+          href="https://github.com/Corey-Code/vidulum-app/blob/develop/PRIVACY_POLICY.md"
+          isExternal
+          color="white"
+          opacity={0.7}
+          _hover={{ opacity: 1, textDecoration: 'underline' }}
+          fontWeight="medium"
+        >
+          Privacy Policy
+        </Link>
+      </HStack>
+
+      <Flex
+        direction="column"
+        w="100%"
+        maxW="400px"
+        flex="1"
+        minH={{ base: 0, md: '700px' }}
+        maxH={{ base: 'none', md: '85vh' }}
+        overflow="auto"
+        borderRadius={{ base: 0, md: 'xl' }}
+        boxShadow={{ base: 'none', md: '0 25px 50px -12px rgba(0, 0, 0, 0.6)' }}
+        border={{ base: 'none', md: '1px solid rgba(255, 255, 255, 0.1)' }}
+        bg="#0a0a0a"
+      >
+        {children}
+      </Flex>
     </Flex>
-  </Flex>
-);
+  );
+};
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

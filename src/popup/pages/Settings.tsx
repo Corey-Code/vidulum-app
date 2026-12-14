@@ -20,6 +20,8 @@ import { DEMO_MNEMONIC, isDemoSession } from '@/lib/demo/session';
 import { FEATURES } from '@/lib/config/features';
 import { setDeveloperModeLogging } from '@/lib/debug/developerMode';
 import WalletConnectSection from '@/popup/components/WalletConnectSection';
+import AboutLegalSection from '@/popup/components/AboutLegalSection';
+import { isNativePlatform } from '@/platform/native';
 
 // Settings storage key (must match inject.ts)
 const SETTINGS_KEY = 'vidulum_settings';
@@ -603,6 +605,13 @@ const Settings: React.FC<SettingsProps> = ({ onBack }) => {
               </VStack>
             )}
           </Box>
+
+          {isNativePlatform() && (
+            <>
+              <Divider borderColor="#2a2a2a" />
+              <AboutLegalSection />
+            </>
+          )}
 
           <Divider borderColor="#2a2a2a" />
 
