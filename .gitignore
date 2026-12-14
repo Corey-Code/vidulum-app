@@ -39,5 +39,21 @@ coverage/
 *.crx
 *.pem
 
+# Android / Capacitor (local wrapper; do not ship APKs or keys)
+*.apk
+*.aab
+*.ap_
+*.keystore
+*.jks
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/captures/
+android/.idea/
+android/*.iml
+android/app/release/
+android/key.properties
+
 # Project context (local planning docs)
 context/

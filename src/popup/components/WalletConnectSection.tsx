@@ -27,9 +27,12 @@ import {
   stopMediaStream,
   scanWalletConnectQrFromVideo,
   describeCameraError,
+  scanWalletConnectQrFromNativeCamera,
+  scanWalletConnectQrFromNativeGallery,
   type WcSessionSummary,
   type WcQrScanResult,
 } from '@/lib/walletconnect';
+import { isNativePlatform } from '@/platform/native';
 
 type Props = {
   walletUnlocked: boolean;
@@ -38,6 +41,7 @@ type Props = {
 const WalletConnectSection: React.FC<Props> = ({ walletUnlocked }) => {
   const toast = useToast();
   const configured = isWalletConnectConfigured();
+  const native = isNativePlatform();
   const [uri, setUri] = useState('');
   const [pairing, setPairing] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -173,6 +177,26 @@ const WalletConnectSection: React.FC<Props> = ({ walletUnlocked }) => {
     }
   };
 
+  const handleNativeCamera = async () => {
+    setScanning(true);
+    try {
+      const result = await scanWalletConnectQrFromNativeCamera();
+      await applyScanResult(result);
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleNativeGallery = async () => {
+    setScanning(true);
+    try {
+      const result = await scanWalletConnectQrFromNativeGallery();
+      await applyScanResult(result);
+    } finally {
+      setScanning(false);
+    }
+  };
+
   const handleStartCamera = async () => {
     setScanning(true);
     try {
@@ -255,9 +279,12 @@ const WalletConnectSection: React.FC<Props> = ({ walletUnlocked }) => {
   return (
     <VStack align="stretch" spacing={3} onPaste={(e) => void handlePaste(e)}>
       <Text fontSize="xs" color="gray.500">
-        Paste a <Text as="span" color="cyan.400">wc:</Text> URI, or scan a WalletConnect QR from
-        a dApp when copy is unavailable. Keep this wallet open (side panel or web) while connected
-        so signing requests can be approved.
+        Paste a{' '}
+        <Text as="span" color="cyan.400">
+          wc:
+        </Text>{' '}
+        URI, or scan a WalletConnect QR from a dApp when copy is unavailable. Keep this wallet
+        open while connected so signing requests can be approved.
       </Text>
 
       {starting && (
@@ -301,78 +328,113 @@ const WalletConnectSection: React.FC<Props> = ({ walletUnlocked }) => {
           Pair from QR
         </Text>
         <VStack align="stretch" spacing={2}>
-          <Button
-            size="sm"
-            variant="outline"
-            borderColor="#3a3a3a"
-            onClick={() => void handleScanFromScreen()}
-            isLoading={scanning}
-            isDisabled={busy}
-          >
-            Scan QR from screen
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            borderColor="#3a3a3a"
-            onClick={() => fileInputRef.current?.click()}
-            isDisabled={busy}
-          >
-            Upload QR image
-          </Button>
-          <Input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            display="none"
-            onChange={(e) => void handleFileSelected(e.target.files?.[0])}
-          />
-          <Text fontSize="xs" color="gray.600">
-            You can also paste a screenshot here.
-          </Text>
-          {!cameraActive ? (
-            <Button
-              size="sm"
-              variant="outline"
-              borderColor="#3a3a3a"
-              onClick={() => void handleStartCamera()}
-              isDisabled={busy}
-            >
-              Scan with camera
-            </Button>
-          ) : (
-            <VStack align="stretch" spacing={2}>
-              <Box
-                borderRadius="md"
-                overflow="hidden"
-                borderWidth="1px"
-                borderColor="#1a1a1a"
-                bg="#000"
+          {native ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                borderColor="#3a3a3a"
+                onClick={() => void handleNativeCamera()}
+                isLoading={scanning}
+                isDisabled={busy}
               >
-                <video
-                  ref={videoRef}
-                  muted
-                  playsInline
-                  autoPlay
-                  style={{ width: '100%', display: 'block', maxHeight: 220, objectFit: 'cover' }}
-                />
-              </Box>
-              <HStack>
+                Take photo of QR
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                borderColor="#3a3a3a"
+                onClick={() => void handleNativeGallery()}
+                isDisabled={busy}
+              >
+                Choose from gallery
+              </Button>
+              <Text fontSize="xs" color="gray.600">
+                Opens the system camera, then reads the QR from the photo. You can also paste a
+                wc: link above.
+              </Text>
+            </>
+          ) : (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                borderColor="#3a3a3a"
+                onClick={() => void handleScanFromScreen()}
+                isLoading={scanning}
+                isDisabled={busy}
+              >
+                Scan QR from screen
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                borderColor="#3a3a3a"
+                onClick={() => fileInputRef.current?.click()}
+                isDisabled={busy}
+              >
+                Choose QR image file
+              </Button>
+              <Input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                display="none"
+                onChange={(e) => void handleFileSelected(e.target.files?.[0])}
+              />
+              <Text fontSize="xs" color="gray.600">
+                You can also paste a screenshot here.
+              </Text>
+              {!cameraActive ? (
                 <Button
                   size="sm"
-                  colorScheme="cyan"
-                  flex={1}
-                  onClick={() => void handleScanCameraFrame()}
-                  isLoading={scanning}
-                  isDisabled={pairing}
+                  variant="outline"
+                  borderColor="#3a3a3a"
+                  onClick={() => void handleStartCamera()}
+                  isDisabled={busy}
                 >
-                  Capture QR
+                  Scan with camera
                 </Button>
-                <Button size="sm" variant="ghost" onClick={stopCamera} isDisabled={pairing}>
-                  Stop
-                </Button>
-              </HStack>
-            </VStack>
+              ) : (
+                <VStack align="stretch" spacing={2}>
+                  <Box
+                    borderRadius="md"
+                    overflow="hidden"
+                    borderWidth="1px"
+                    borderColor="#1a1a1a"
+                    bg="#000"
+                  >
+                    <video
+                      ref={videoRef}
+                      muted
+                      playsInline
+                      autoPlay
+                      style={{
+                        width: '100%',
+                        display: 'block',
+                        maxHeight: 220,
+                        objectFit: 'cover',
+                      }}
+                    />
+                  </Box>
+                  <HStack>
+                    <Button
+                      size="sm"
+                      colorScheme="cyan"
+                      flex={1}
+                      onClick={() => void handleScanCameraFrame()}
+                      isLoading={scanning}
+                      isDisabled={pairing}
+                    >
+                      Capture QR
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={stopCamera} isDisabled={pairing}>
+                      Stop
+                    </Button>
+                  </HStack>
+                </VStack>
+              )}
+            </>
           )}
         </VStack>
       </Box>
