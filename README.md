@@ -53,8 +53,9 @@ Bitcoin and Litecoin load balances through Esplora APIs (Blockstream, Mempool.sp
 | Polygon      | pol-mainnet  | POL    | 137      | Enabled |
 | Base         | base-mainnet | ETH    | 8453     | Enabled |
 | Arbitrum One | arb1-mainnet | ETH    | 42161    | Enabled |
+| Altcoinchain | alt-mainnet  | ALT    | 2330     | Enabled |
 
-Advertised EVM networks load balances through current public RPCs (PublicNode, DRPC, and official chain endpoints). Retired leftover hosts such as snowscan.xyz were removed. Earlier leftover 1rpc.io/sepolia, leftover 1rpc.io/eth, moonriver.unitedbloc.com, Sepolia.org RPCs, zkevm.polygonscan.com, Cloudflare Ethereum, Ankr public RPC, and BlastAPI hops stay denylisted. Avalanche explorer links now use the official Ava Labs C-Chain explorer after leftover snowscan.xyz started returning a Cloudflare 403 interstitial.
+Advertised EVM networks load balances through current public RPCs (PublicNode, DRPC, and official chain endpoints). Altcoinchain uses verified thirdweb public hops after leftover wattxchange and altcoinchain.org RPCs failed; explorer links use ALTScan (`alt-exp.wattxchange.app`). Retired leftover hosts such as snowscan.xyz were removed. Earlier leftover 1rpc.io/sepolia, leftover 1rpc.io/eth, moonriver.unitedbloc.com, Sepolia.org RPCs, zkevm.polygonscan.com, Cloudflare Ethereum, Ankr public RPC, and BlastAPI hops stay denylisted. Avalanche explorer links now use the official Ava Labs C-Chain explorer after leftover snowscan.xyz started returning a Cloudflare 403 interstitial.
 
 ### SVM Chains (Solana-like)
 

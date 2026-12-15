@@ -51,7 +51,18 @@ const DEPRECATED_EVM_ENDPOINT_HOSTS = [
   '1rpc.io/eth',
   'https://1rpc.io/sepolia',
   'snowscan.xyz',
+  // Altcoinchain (2330): wattxchange origin down (CF 1033); altcoinchain.org DNS dead
+  'rpc.wattxchange.app',
+  'alt-rpc-live.wattxchange.app',
+  'rpc0.altcoinchain.org',
+  'rpc.altcoinchain.org',
+  'explorer.altcoinchain.org',
 ] as const;
+
+// Keep in sync with src/lib/networks/evm-endpoints.ts EVM_RPC_SUPPLEMENTS
+const EVM_RPC_SUPPLEMENTS: Readonly<Record<number, readonly string[]>> = {
+  2330: ['https://2330.rpc.thirdweb.com', 'https://altcoinchain.rpc.thirdweb.com'],
+};
 
 const CHAINS_JSON_URL = 'https://chainid.network/chains.json';
 
@@ -80,13 +91,14 @@ const DEFAULT_CHAIN_IDS = [
   81457, // Blast
   34443, // Mode
   169, // Manta Pacific
+  2330, // Altcoinchain
   // Testnets
   11155111, // Sepolia
   84532, // Base Sepolia
 ];
 
 // Chains to enable by default
-const ENABLED_CHAIN_IDS = [1, 56, 137, 8453, 42161, 10];
+const ENABLED_CHAIN_IDS = [1, 56, 137, 8453, 42161, 10, 2330];
 
 // Chain Registry types (from chains.json)
 interface ChainRegistryEntry {
@@ -166,24 +178,32 @@ async function fetchJson<T>(url: string): Promise<T | null> {
 /**
  * Filter RPC URLs to only include usable public endpoints
  */
-function filterRpcUrls(urls: string[]): string[] {
-  return urls
-    .filter((url) => {
-      // Must be HTTPS
-      if (!url.startsWith('https://')) return false;
-      // No placeholders (e.g., ${INFURA_API_KEY})
-      if (url.includes('${')) return false;
-      // No localhost or private IPs
-      if (url.includes('localhost')) return false;
-      if (url.includes('127.0.0.1')) return false;
-      if (/192\.168\.|10\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\./.test(url)) return false;
-      // Filter out archive nodes (typically rate-limited/paid)
-      if (url.toLowerCase().includes('archive')) return false;
-      // Retired public hosts that fail after the lull
-      if (DEPRECATED_EVM_ENDPOINT_HOSTS.some((host) => url.includes(host))) return false;
-      return true;
-    })
-    .slice(0, 5); // Max 5 endpoints
+function filterRpcUrls(urls: string[], chainId?: number): string[] {
+  const filtered = urls.filter((url) => {
+    // Must be HTTPS
+    if (!url.startsWith('https://')) return false;
+    // No placeholders (e.g., ${INFURA_API_KEY})
+    if (url.includes('${')) return false;
+    // No localhost or private IPs
+    if (url.includes('localhost')) return false;
+    if (url.includes('127.0.0.1')) return false;
+    if (/192\.168\.|10\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\./.test(url)) return false;
+    // Filter out archive nodes (typically rate-limited/paid)
+    if (url.toLowerCase().includes('archive')) return false;
+    // Retired public hosts that fail after the lull
+    if (DEPRECATED_EVM_ENDPOINT_HOSTS.some((host) => url.includes(host))) return false;
+    return true;
+  });
+
+  const supplements = chainId != null ? EVM_RPC_SUPPLEMENTS[chainId] ?? [] : [];
+  const merged = [...filtered];
+  for (const url of supplements) {
+    if (!merged.includes(url) && !DEPRECATED_EVM_ENDPOINT_HOSTS.some((host) => url.includes(host))) {
+      merged.push(url);
+    }
+  }
+
+  return merged.slice(0, 5); // Max 5 endpoints
 }
 
 /**
@@ -242,8 +262,8 @@ function transformChain(chain: ChainRegistryEntry): WalletEvmConfig | null {
     return null;
   }
 
-  // Filter RPC URLs
-  const rpcUrls = filterRpcUrls(chain.rpc);
+  // Filter RPC URLs (and merge verified supplements for chains with dead upstream lists)
+  const rpcUrls = filterRpcUrls(chain.rpc, chain.chainId);
 
   // Skip chains without usable RPC endpoints
   if (rpcUrls.length === 0) {

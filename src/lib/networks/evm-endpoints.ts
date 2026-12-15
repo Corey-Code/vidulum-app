@@ -15,8 +15,11 @@
  * intermittently; public.1rpc.io/sepolia stays public). Leftover
  * Avalanche snowscan.xyz then lingered after the explorer started
  * returning a Cloudflare 403 interstitial. Official Ava Labs C-Chain
- * explorer pages on subnets.avax.network remain public. Keep those
- * hosts out of advertised lists so the first hop can succeed.
+ * explorer pages on subnets.avax.network remain public. Leftover
+ * Altcoinchain wattxchange / altcoinchain.org RPCs and the older
+ * expedition explorer then lingered after Cloudflare 1033 / NXDOMAIN
+ * failures; only thirdweb public hops answered eth_chainId 2330. Keep
+ * those hosts out of advertised lists so the first hop can succeed.
  */
 
 export const DEPRECATED_EVM_ENDPOINT_HOSTS = [
@@ -48,7 +51,23 @@ export const DEPRECATED_EVM_ENDPOINT_HOSTS = [
   '1rpc.io/eth',
   'https://1rpc.io/sepolia',
   'snowscan.xyz',
+  // Altcoinchain (2330): wattxchange origin down (CF 1033); altcoinchain.org DNS dead
+  'rpc.wattxchange.app',
+  'alt-rpc-live.wattxchange.app',
+  'rpc0.altcoinchain.org',
+  'rpc.altcoinchain.org',
+  'explorer.altcoinchain.org',
 ] as const;
+
+/**
+ * Public RPCs that are live for a chain but missing (or only dead hosts)
+ * in ethereum-lists/chains. Merged after filtering upstream RPC lists.
+ */
+export const EVM_RPC_SUPPLEMENTS: Readonly<Record<number, readonly string[]>> = {
+  // Altcoinchain: ethereum-lists currently lists only rpc.wattxchange.app (dead).
+  // thirdweb public hops answer eth_chainId 0x91a (2330).
+  2330: ['https://2330.rpc.thirdweb.com', 'https://altcoinchain.rpc.thirdweb.com'],
+};
 
 export function evmEndpointHaystack(rpcUrls: readonly string[], explorerUrl?: string): string {
   return [...rpcUrls, explorerUrl ?? ''].join(' ');
@@ -61,19 +80,30 @@ export function usesDeprecatedEvmHost(haystack: string): boolean {
 /**
  * Filter RPC URLs to public HTTPS endpoints the wallet can call without keys.
  */
-export function filterPublicEvmRpcUrls(urls: string[]): string[] {
-  return urls
-    .filter((url) => {
-      if (!url.startsWith('https://')) return false;
-      if (url.includes('${')) return false;
-      if (url.includes('localhost')) return false;
-      if (url.includes('127.0.0.1')) return false;
-      if (/192\.168\.|10\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\./.test(url)) return false;
-      if (url.toLowerCase().includes('archive')) return false;
-      if (usesDeprecatedEvmHost(url)) return false;
-      return true;
-    })
-    .slice(0, 5);
+export function filterPublicEvmRpcUrls(
+  urls: string[],
+  options: { chainId?: number } = {}
+): string[] {
+  const filtered = urls.filter((url) => {
+    if (!url.startsWith('https://')) return false;
+    if (url.includes('${')) return false;
+    if (url.includes('localhost')) return false;
+    if (url.includes('127.0.0.1')) return false;
+    if (/192\.168\.|10\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\./.test(url)) return false;
+    if (url.toLowerCase().includes('archive')) return false;
+    if (usesDeprecatedEvmHost(url)) return false;
+    return true;
+  });
+
+  const supplements = options.chainId != null ? EVM_RPC_SUPPLEMENTS[options.chainId] ?? [] : [];
+  const merged = [...filtered];
+  for (const url of supplements) {
+    if (!merged.includes(url) && !usesDeprecatedEvmHost(url)) {
+      merged.push(url);
+    }
+  }
+
+  return merged.slice(0, 5);
 }
 
 export interface EvmExplorerCandidate {

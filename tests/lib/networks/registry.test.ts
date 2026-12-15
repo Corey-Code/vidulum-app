@@ -221,6 +221,23 @@ describe('Network Registry', () => {
           expect(endpoint).toMatch(/^https?:\/\//);
         });
       });
+
+      it('should have valid Altcoinchain mainnet config', () => {
+        const alt = networkRegistry.getEvm('alt-mainnet')!;
+        expect(alt.id).toBe('alt-mainnet');
+        expect(alt.type).toBe('evm');
+        expect(alt.chainId).toBe(2330);
+        expect(alt.symbol).toBe('ALT');
+        expect(alt.coinType).toBe(60);
+        expect(alt.decimals).toBe(18);
+        expect(alt.enabled).toBe(true);
+        expect(alt.nativeCurrency.symbol).toBe('ALT');
+        expect(alt.rpcUrls).toEqual([
+          'https://2330.rpc.thirdweb.com',
+          'https://altcoinchain.rpc.thirdweb.com',
+        ]);
+        expect(alt.explorerUrl).toBe('https://alt-exp.wattxchange.app');
+      });
     });
   });
 
