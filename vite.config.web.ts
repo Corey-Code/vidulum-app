@@ -1,7 +1,57 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { nodePolyfills } from 'vite-plugin-node-polyfills';
-import { resolve } from 'path';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { generateLegalPages } from './scripts/generate-legal-pages.mjs';
+
+const repoRoot = __dirname;
+const webOutDir = resolve(repoRoot, 'dist-web');
+
+/**
+ * Emit / serve static Terms & Privacy HTML (no wallet JS) for Cloudflare Pages.
+ * Extension builds use a different Vite config and are unaffected.
+ */
+function legalPagesPlugin(): Plugin {
+  const writePages = (outDir: string) => {
+    generateLegalPages({ repoRoot, outDir });
+  };
+
+  return {
+    name: 'vidulum-legal-pages',
+    configureServer(server) {
+      // Generate into dist-web so middleware can read files; also keep in memory paths.
+      writePages(webOutDir);
+      server.middlewares.use((req, res, next) => {
+        const raw = (req.url || '').split('?')[0] || '';
+        const map: Record<string, string> = {
+          '/terms': join(webOutDir, 'terms', 'index.html'),
+          '/terms/': join(webOutDir, 'terms', 'index.html'),
+          '/terms.html': join(webOutDir, 'terms.html'),
+          '/privacy': join(webOutDir, 'privacy', 'index.html'),
+          '/privacy/': join(webOutDir, 'privacy', 'index.html'),
+          '/privacy.html': join(webOutDir, 'privacy.html'),
+        };
+        const file = map[raw];
+        if (!file) {
+          next();
+          return;
+        }
+        try {
+          const html = readFileSync(file, 'utf8');
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.end(html);
+        } catch {
+          next();
+        }
+      });
+    },
+    closeBundle() {
+      writePages(webOutDir);
+    },
+  };
+}
 
 /**
  * Web build target (deploy to Cloudflare Pages).
@@ -17,6 +67,7 @@ export default defineConfig({
   root: resolve(__dirname, 'src/web'),
   plugins: [
     react(),
+    legalPagesPlugin(),
     // Exclude Node `crypto` polyfill: WalletConnect/Reown session encryption must use
     // the browser WebCrypto path. Polyfilling `crypto` made dex.getbze.com fail
     // crypto.decode on our cosmos_getAccounts replies (Node WalletKit hybrid OK).

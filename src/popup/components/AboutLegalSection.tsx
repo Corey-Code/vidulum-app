@@ -44,7 +44,7 @@ const LINKS: LinkRow[] = [
     id: 'terms',
     label: 'Terms of Use',
     description: 'Legal terms',
-    href: 'https://github.com/Corey-Code/vidulum-app/blob/develop/TERMS_OF_USE.md',
+    href: 'https://vidulum.app/terms',
     icon: (
       <Text as="span" fontSize="xs" fontWeight="bold" color="cyan.400">
         T
@@ -55,7 +55,7 @@ const LINKS: LinkRow[] = [
     id: 'privacy',
     label: 'Privacy Policy',
     description: 'How we handle data',
-    href: 'https://github.com/Corey-Code/vidulum-app/blob/develop/PRIVACY_POLICY.md',
+    href: 'https://vidulum.app/privacy',
     icon: (
       <Text as="span" fontSize="xs" fontWeight="bold" color="cyan.400">
         P
