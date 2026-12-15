@@ -14,6 +14,7 @@ import {
 } from '@/lib/networks';
 import {
   BITCOINZ_MAINNET,
+  BSV_MAINNET,
   DOGECOIN_MAINNET,
   FLUX_MAINNET,
   LITECOIN_MAINNET,
@@ -142,6 +143,18 @@ describe('UTXO endpoint freshness', () => {
     expect(getExplorerTxUrl('noso-mainnet', 'abcd')).toBeNull();
   });
 
+  it('points Bitcoin SV users at WhatsOnChain (non-Esplora apiUrls empty)', () => {
+    expect(BSV_MAINNET.explorerUrl).toBe('https://whatsonchain.com');
+    expect(BSV_MAINNET.explorerAccountPath).toBe('/address/{address}');
+    expect(BSV_MAINNET.explorerTxPath).toBe('/tx/{txHash}');
+    expect(BSV_MAINNET.apiUrls).toEqual([]);
+    expect(BSV_MAINNET.usesForkIdSighash).toBe(true);
+    expect(getExplorerAccountUrl('bsv-mainnet', '1example')).toBe(
+      'https://whatsonchain.com/address/1example'
+    );
+    expect(getExplorerTxUrl('bsv-mainnet', 'abcd')).toBe('https://whatsonchain.com/tx/abcd');
+  });
+
   it('keeps live explorers on BitcoinZ, Bitcoin, and Litecoin', () => {
     expect(BITCOINZ_MAINNET.explorerUrl).toBe('https://explorer.btcz.rocks');
     expect(BITCOIN_MAINNET.explorerUrl).toBe('https://blockstream.info');
@@ -164,6 +177,7 @@ describe('UTXO endpoint freshness', () => {
       BITCOINZ_MAINNET,
       DOGECOIN_MAINNET,
       NOSO_MAINNET,
+      BSV_MAINNET, // WhatsOnChain adapted via BsvClient; not Esplora
     ];
 
     nonEsplora.forEach((network) => {

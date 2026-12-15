@@ -215,6 +215,15 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
       coingeckoId: 'noso',
     },
   ],
+  'bsv-mainnet': [
+    {
+      symbol: 'BSV',
+      name: 'Bitcoin SV',
+      denom: 'sat',
+      decimals: 8,
+      coingeckoId: 'bitcoin-cash-sv',
+    },
+  ],
 };
 
 // EVM assets
@@ -708,6 +717,7 @@ const tokenColors: Record<string, string> = {
   BTCZ: '#F7931A', // BitcoinZ orange
   DOGE: '#C2A633', // Dogecoin gold
   NOSO: '#1E88E5', // NOSO blue (Dash-derived)
+  BSV: '#EAB300', // Bitcoin SV gold
   // EVM
   ETH: '#627EEA',
   BNB: '#F0B90B',

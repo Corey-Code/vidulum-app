@@ -5,6 +5,7 @@
  * - Bitcoin (P2WPKH native SegWit)
  * - Litecoin (P2WPKH native SegWit)
  * - Dogecoin (P2PKH legacy)
+ * - Bitcoin SV (P2PKH legacy + SIGHASH_FORKID / BIP143-style)
  * - Zcash (transparent t-addresses)
  * - Flux (transparent t-addresses)
  * - Ravencoin (P2PKH legacy)
@@ -15,6 +16,7 @@
  * - Input signing with ECDSA
  * - SegWit witness data
  * - Legacy signature scripts
+ * - BSV/BCH FORKID sighash (BIP143 preimage, no SegWit marker)
  */
 
 import { sha256 } from '@noble/hashes/sha256';
@@ -63,6 +65,15 @@ export interface BuildTransactionOptions {
 
 // Sighash types
 const SIGHASH_ALL = 0x01;
+/** Bitcoin Cash / Bitcoin SV fork id bit. */
+const SIGHASH_FORKID = 0x40;
+/** SIGHASH_ALL | SIGHASH_FORKID — required for BSV (and BCH) replay protection. */
+export const SIGHASH_ALL_FORKID = SIGHASH_ALL | SIGHASH_FORKID; // 0x41
+
+/** Final sequence for non-RBF UTXO inputs (typical for BSV). */
+const SEQUENCE_FINAL = 0xffffffff;
+/** Sequence used by existing BTC/LTC legacy paths in this wallet. */
+const SEQUENCE_BTC_COMPAT = 0xfffffffe;
 
 // OP codes
 const OP_DUP = 0x76;
@@ -391,7 +402,18 @@ function networkSupportsSegWit(network: BitcoinNetworkConfig): boolean {
 }
 
 /**
- * Create sighash for legacy (non-SegWit) signing
+ * BSV (and BCH) require FORKID sighash — never use plain legacy SIGHASH_ALL.
+ */
+function networkUsesForkIdSighash(network: BitcoinNetworkConfig): boolean {
+  return network.usesForkIdSighash === true;
+}
+
+function inputSequence(network: BitcoinNetworkConfig): number {
+  return networkUsesForkIdSighash(network) ? SEQUENCE_FINAL : SEQUENCE_BTC_COMPAT;
+}
+
+/**
+ * Create sighash for legacy (non-SegWit) signing (pre-fork Bitcoin-family).
  */
 function createLegacySighash(
   inputs: TransactionInput[],
@@ -401,6 +423,7 @@ function createLegacySighash(
   network: BitcoinNetworkConfig
 ): Uint8Array {
   const parts: Uint8Array[] = [];
+  const sequence = inputSequence(network);
 
   // Version
   parts.push(writeUint32LE(2));
@@ -428,7 +451,7 @@ function createLegacySighash(
       parts.push(writeVarInt(0));
     }
 
-    parts.push(writeUint32LE(0xfffffffe));
+    parts.push(writeUint32LE(sequence));
   }
 
   // Outputs
@@ -451,14 +474,20 @@ function createLegacySighash(
 }
 
 /**
- * Create sighash for SegWit (BIP143) signing
+ * BIP143-style sighash used by SegWit and by BSV/BCH when FORKID is set.
+ * For FORKID, the serialized tx stays legacy (scriptSig, no witness marker),
+ * but the digest includes value and uses sighash type 0x41.
+ *
+ * Exported for unit tests — incorrect FORKID handling will burn/reject funds.
  */
-function createSegWitSighash(
+export function createBip143Sighash(
   inputs: TransactionInput[],
   outputs: TransactionOutput[],
   inputIndex: number,
   publicKey: Uint8Array,
-  network: BitcoinNetworkConfig
+  network: BitcoinNetworkConfig,
+  sighashType: number = SIGHASH_ALL,
+  sequence: number = SEQUENCE_BTC_COMPAT
 ): Uint8Array {
   // 1. hashPrevouts: hash256 of all input outpoints
   const prevouts: Uint8Array[] = [];
@@ -470,8 +499,8 @@ function createSegWitSighash(
 
   // 2. hashSequence: hash256 of all input sequences
   const sequences: Uint8Array[] = [];
-  for (const _ of inputs) {
-    sequences.push(writeUint32LE(0xfffffffe));
+  for (let i = 0; i < inputs.length; i++) {
+    sequences.push(writeUint32LE(sequence));
   }
   const hashSequence = hash256(concat(...sequences));
 
@@ -490,7 +519,8 @@ function createSegWitSighash(
   const input = inputs[inputIndex];
   const pubKeyHash = hash160(publicKey);
 
-  // scriptCode for P2WPKH: OP_DUP OP_HASH160 <20-byte-hash> OP_EQUALVERIFY OP_CHECKSIG
+  // scriptCode for P2PKH / P2WPKH: OP_DUP OP_HASH160 <20-byte-hash> OP_EQUALVERIFY OP_CHECKSIG
+  // Prefixed with its own length byte (0x19 = 25).
   const scriptCode = concat(
     new Uint8Array([0x19, OP_DUP, OP_HASH160, 0x14]),
     pubKeyHash,
@@ -504,14 +534,56 @@ function createSegWitSighash(
     reverseBytes(hexToBytes(input.txid)), // outpoint
     writeUint32LE(input.vout),
     scriptCode, // scriptCode
-    writeUint64LE(input.value), // value
-    writeUint32LE(0xfffffffe), // sequence
+    writeUint64LE(input.value), // value — required for FORKID / BIP143
+    writeUint32LE(sequence), // sequence
     hashOutputs,
     writeUint32LE(0), // locktime
-    writeUint32LE(SIGHASH_ALL) // sighash type
+    writeUint32LE(sighashType) // sighash type (0x01 SegWit, 0x41 BSV FORKID)
   );
 
   return hash256(preimage);
+}
+
+/**
+ * Create BIP143 sighash for SegWit (BIP143) signing
+ */
+function createSegWitSighash(
+  inputs: TransactionInput[],
+  outputs: TransactionOutput[],
+  inputIndex: number,
+  publicKey: Uint8Array,
+  network: BitcoinNetworkConfig
+): Uint8Array {
+  return createBip143Sighash(
+    inputs,
+    outputs,
+    inputIndex,
+    publicKey,
+    network,
+    SIGHASH_ALL,
+    SEQUENCE_BTC_COMPAT
+  );
+}
+
+/**
+ * Create BSV/BCH FORKID sighash (BIP143 preimage + SIGHASH_ALL|FORKID).
+ */
+export function createForkIdSighash(
+  inputs: TransactionInput[],
+  outputs: TransactionOutput[],
+  inputIndex: number,
+  publicKey: Uint8Array,
+  network: BitcoinNetworkConfig
+): Uint8Array {
+  return createBip143Sighash(
+    inputs,
+    outputs,
+    inputIndex,
+    publicKey,
+    network,
+    SIGHASH_ALL_FORKID,
+    SEQUENCE_FINAL
+  );
 }
 
 /**
@@ -528,7 +600,7 @@ async function signHash(hash: Uint8Array, privateKey: Uint8Array): Promise<Uint8
   const s = signature.s;
 
   // Encode r
-  let rHex = r.toString(16).padStart(64, '0');
+  const rHex = r.toString(16).padStart(64, '0');
   let rBytes = hexToBytes(rHex);
   // Add leading zero if high bit is set
   if (rBytes[0] & 0x80) {
@@ -540,7 +612,7 @@ async function signHash(hash: Uint8Array, privateKey: Uint8Array): Promise<Uint8
   }
 
   // Encode s
-  let sHex = s.toString(16).padStart(64, '0');
+  const sHex = s.toString(16).padStart(64, '0');
   let sBytes = hexToBytes(sHex);
   if (sBytes[0] & 0x80) {
     sBytes = concat(new Uint8Array([0x00]), sBytes);
@@ -562,7 +634,9 @@ async function signHash(hash: Uint8Array, privateKey: Uint8Array): Promise<Uint8
 }
 
 /**
- * Build and sign a legacy (non-SegWit) transaction
+ * Build and sign a legacy (non-SegWit) transaction.
+ * When `usesForkIdSighash` is set (BSV), digests use BIP143 + 0x41 and the
+ * serialized tx remains legacy (scriptSig, no SegWit marker/flag).
  */
 async function buildLegacyTransaction(
   inputs: TransactionInput[],
@@ -572,6 +646,9 @@ async function buildLegacyTransaction(
   network: BitcoinNetworkConfig
 ): Promise<SignedTransaction> {
   const parts: Uint8Array[] = [];
+  const useForkId = networkUsesForkIdSighash(network);
+  const sighashTypeByte = useForkId ? SIGHASH_ALL_FORKID : SIGHASH_ALL;
+  const sequence = inputSequence(network);
 
   // Version
   parts.push(writeUint32LE(2));
@@ -582,12 +659,14 @@ async function buildLegacyTransaction(
   for (let i = 0; i < inputs.length; i++) {
     const input = inputs[i];
 
-    // Create sighash for this input
-    const sighash = createLegacySighash(inputs, outputs, i, publicKey, network);
+    // FORKID chains must use BIP143-style digest; plain legacy SIGHASH_ALL is invalid on BSV.
+    const sighash = useForkId
+      ? createForkIdSighash(inputs, outputs, i, publicKey, network)
+      : createLegacySighash(inputs, outputs, i, publicKey, network);
 
     // Sign
     const signature = await signHash(sighash, privateKey);
-    const sigWithType = concat(signature, new Uint8Array([SIGHASH_ALL]));
+    const sigWithType = concat(signature, new Uint8Array([sighashTypeByte]));
 
     // Build scriptSig: <sig> <pubkey>
     const scriptSig = concat(
@@ -606,7 +685,7 @@ async function buildLegacyTransaction(
     parts.push(scriptSig);
 
     // Sequence
-    parts.push(writeUint32LE(0xfffffffe));
+    parts.push(writeUint32LE(sequence));
   }
 
   // Outputs
@@ -623,6 +702,12 @@ async function buildLegacyTransaction(
   parts.push(writeUint32LE(0));
 
   const txBytes = concat(...parts);
+
+  // Guard: FORKID txs must never be serialized as SegWit (no marker 0x00 / flag 0x01).
+  if (useForkId && txBytes.length >= 6 && txBytes[4] === 0x00 && txBytes[5] === 0x01) {
+    throw new Error('BSV transaction incorrectly serialized with SegWit marker');
+  }
+
   const txid = bytesToHex(reverseBytes(hash256(txBytes)));
 
   return {
@@ -772,6 +857,13 @@ export async function buildTransaction(
     if (!scriptPubKey) {
       throw new Error(`Invalid output address: ${output.address}`);
     }
+  }
+
+  // BSV/FORKID networks are legacy-P2PKH only — never emit SegWit serialization.
+  if (networkUsesForkIdSighash(network) && networkSupportsSegWit(network)) {
+    throw new Error(
+      `Network ${network.id} requires FORKID sighash and cannot use SegWit address types`
+    );
   }
 
   // Check if we should use SegWit

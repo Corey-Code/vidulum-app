@@ -177,6 +177,7 @@ Common coin types:
 | Zcash     | 133       |
 | Ravencoin | 175       |
 | BitcoinZ  | 177       |
+| Bitcoin SV | 236      |
 
 ### Address Version Bytes
 
@@ -185,6 +186,7 @@ Common prefixes:
 | Chain     | pubKeyHash | scriptHash | Bech32 |
 | --------- | ---------- | ---------- | ------ |
 | Bitcoin   | 0x00       | 0x05       | bc     |
+| Bitcoin SV | 0x00     | 0x05       | - (P2PKH only; FORKID sighash) |
 | Litecoin  | 0x30       | 0x32       | ltc    |
 | Dogecoin  | 0x1e       | 0x16       | -      |
 | Ravencoin | 0x3c       | 0x7a       | -      |

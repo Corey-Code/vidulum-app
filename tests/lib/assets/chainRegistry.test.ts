@@ -79,6 +79,16 @@ describe('Chain Registry', () => {
         expect(assets[0].denom).toBe('sat');
       });
 
+      it('should return assets for Bitcoin SV', async () => {
+        const assets = await fetchChainAssets('bsv-mainnet');
+
+        expect(assets.length).toBe(1);
+        expect(assets[0].symbol).toBe('BSV');
+        expect(assets[0].denom).toBe('sat');
+        expect(assets[0].decimals).toBe(8);
+        expect(assets[0].coingeckoId).toBe('bitcoin-cash-sv');
+      });
+
       it('should return assets for Flux', async () => {
         const assets = await fetchChainAssets('flux-mainnet');
 
@@ -108,6 +118,7 @@ describe('Chain Registry', () => {
           'flux-mainnet',
           'ravencoin-mainnet',
           'noso-mainnet',
+          'bsv-mainnet',
         ];
         for (const id of ids) {
           const assets = await fetchChainAssets(id);
