@@ -79,6 +79,15 @@ describe('Chain Registry', () => {
         expect(assets[0].denom).toBe('sat');
       });
 
+      it('should return assets for HTH', async () => {
+        const assets = await fetchChainAssets('hth-mainnet');
+
+        expect(assets.length).toBe(1);
+        expect(assets[0].symbol).toBe('HTH');
+        expect(assets[0].denom).toBe('sat');
+        expect(assets[0].decimals).toBe(8);
+      });
+
       it('should return assets for Flux', async () => {
         const assets = await fetchChainAssets('flux-mainnet');
 
@@ -108,6 +117,7 @@ describe('Chain Registry', () => {
           'flux-mainnet',
           'ravencoin-mainnet',
           'noso-mainnet',
+          'hth-mainnet',
         ];
         for (const id of ids) {
           const assets = await fetchChainAssets(id);
@@ -278,6 +288,11 @@ describe('Chain Registry', () => {
     it('should return color for NOSO', () => {
       const color = getTokenColor('NOSO');
       expect(color).toBe('#1E88E5');
+    });
+
+    it('should return color for HTH', () => {
+      const color = getTokenColor('HTH');
+      expect(color).toBe('#1A9D7A');
     });
 
     it('should return default color for unknown token', () => {
