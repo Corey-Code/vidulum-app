@@ -1,17 +1,35 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import {
+  Box,
+  Button,
   ChakraProvider,
   extendTheme,
   Flex,
   HStack,
+  IconButton,
   Link,
   Icon,
+  VStack,
 } from '@chakra-ui/react';
+import { AddIcon, CloseIcon } from '@chakra-ui/icons';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import App from '@/popup/App';
 import { initDeveloperModeLogging } from '@/lib/debug/developerMode';
 import { isNativePlatform } from '@/platform/native';
+
+/** Signed Android APK release (not AAB). */
+const ANDROID_APK_RELEASE_URL =
+  'https://github.com/Corey-Code/vidulum-app/releases/tag/android-v2.0';
+
+/**
+ * No Chrome Web Store / Firefox Add-ons listing URL lives in this repo yet.
+ * Point at the documented from-source install until a store URL is published.
+ */
+const EXTENSION_INSTALL_URL =
+  'https://github.com/Corey-Code/vidulum-app#browser-extension';
+
+const PLATFORM_FAB_MENU_ID = 'vidulum-platform-fab-menu';
 
 // GitHub icon (simple SVG path)
 const GitHubIcon: React.FC<{ boxSize?: string | number }> = ({ boxSize = 5 }) => (
@@ -65,15 +83,151 @@ async function configureNativeChrome(): Promise<void> {
 }
 
 /**
- * Web wrapper: browser keeps social/legal header + card frame.
- * Capacitor native is edge-to-edge; those links live under Settings → About & Legal.
+ * Web-only platform picker: fixed FAB expands to web / extension / Android.
+ * Not rendered on Capacitor native (Android/iOS shell).
+ */
+const PlatformFab: React.FC<{ onOpenWebWallet: () => void }> = ({ onOpenWebWallet }) => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const close = useCallback(() => setOpen(false), []);
+  const toggle = useCallback(() => setOpen((prev) => !prev), []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (rootRef.current && target && !rootRef.current.contains(target)) {
+        close();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+    };
+  }, [open, close]);
+
+  const handleOpenWebWallet = () => {
+    close();
+    onOpenWebWallet();
+  };
+
+  return (
+    <Box
+      ref={rootRef}
+      position="fixed"
+      zIndex={1400}
+      bottom="calc(1rem + env(safe-area-inset-bottom, 0px))"
+      right="calc(1rem + env(safe-area-inset-right, 0px))"
+      display="flex"
+      flexDirection="column"
+      alignItems="flex-end"
+      gap={2}
+    >
+      {open ? (
+        <VStack
+          id={PLATFORM_FAB_MENU_ID}
+          role="menu"
+          aria-label="Get Vidulum"
+          align="stretch"
+          spacing={2}
+          minW="220px"
+          p={2}
+          borderRadius="xl"
+          bg="#141414"
+          border="1px solid"
+          borderColor="whiteAlpha.200"
+          boxShadow="0 12px 32px rgba(0, 0, 0, 0.45)"
+        >
+          <Button
+            role="menuitem"
+            size="md"
+            justifyContent="flex-start"
+            bg="cyan.500"
+            color="white"
+            _hover={{ bg: 'cyan.600' }}
+            borderRadius="lg"
+            onClick={handleOpenWebWallet}
+          >
+            Open web wallet
+          </Button>
+          <Button
+            as={Link}
+            role="menuitem"
+            href={EXTENSION_INSTALL_URL}
+            isExternal
+            size="md"
+            justifyContent="flex-start"
+            variant="ghost"
+            color="white"
+            _hover={{ bg: 'whiteAlpha.100', textDecoration: 'none' }}
+            borderRadius="lg"
+            onClick={close}
+          >
+            Get browser extension
+          </Button>
+          <Button
+            as={Link}
+            role="menuitem"
+            href={ANDROID_APK_RELEASE_URL}
+            isExternal
+            size="md"
+            justifyContent="flex-start"
+            variant="ghost"
+            color="white"
+            _hover={{ bg: 'whiteAlpha.100', textDecoration: 'none' }}
+            borderRadius="lg"
+            onClick={close}
+          >
+            Get Android
+          </Button>
+        </VStack>
+      ) : null}
+
+      <IconButton
+        aria-label={open ? 'Close get Vidulum menu' : 'Get Vidulum'}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-controls={PLATFORM_FAB_MENU_ID}
+        icon={open ? <CloseIcon boxSize={3} /> : <AddIcon boxSize={3.5} />}
+        onClick={toggle}
+        w={14}
+        h={14}
+        borderRadius="full"
+        bg="cyan.500"
+        color="white"
+        _hover={{ bg: 'cyan.600' }}
+        _active={{ bg: 'cyan.700' }}
+        boxShadow="0 8px 24px rgba(0, 0, 0, 0.4)"
+      />
+    </Box>
+  );
+};
+
+/**
+ * Web wrapper: compact social/legal header + wallet card + platform FAB.
+ * Capacitor native is edge-to-edge; legal links live under Settings → About & Legal.
  */
 const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [nativeReady, setNativeReady] = useState(!isNative);
+  const walletRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!isNative) return;
     void configureNativeChrome().finally(() => setNativeReady(true));
+  }, []);
+
+  const openWebWallet = useCallback(() => {
+    walletRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
   if (isNative) {
@@ -160,6 +314,8 @@ const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       </HStack>
 
       <Flex
+        ref={walletRef}
+        id="wallet"
         direction="column"
         w="100%"
         maxW="400px"
@@ -174,6 +330,8 @@ const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       >
         {children}
       </Flex>
+
+      <PlatformFab onOpenWebWallet={openWebWallet} />
     </Flex>
   );
 };
