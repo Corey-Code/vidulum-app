@@ -1,16 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import {
+  Box,
   Button,
   ChakraProvider,
   extendTheme,
   Flex,
   HStack,
+  IconButton,
   Link,
   Icon,
-  Text,
   VStack,
 } from '@chakra-ui/react';
+import { AddIcon, CloseIcon } from '@chakra-ui/icons';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import App from '@/popup/App';
 import { initDeveloperModeLogging } from '@/lib/debug/developerMode';
@@ -26,6 +28,8 @@ const ANDROID_APK_RELEASE_URL =
  */
 const EXTENSION_INSTALL_URL =
   'https://github.com/Corey-Code/vidulum-app#browser-extension';
+
+const PLATFORM_FAB_MENU_ID = 'vidulum-platform-fab-menu';
 
 // GitHub icon (simple SVG path)
 const GitHubIcon: React.FC<{ boxSize?: string | number }> = ({ boxSize = 5 }) => (
@@ -79,7 +83,138 @@ async function configureNativeChrome(): Promise<void> {
 }
 
 /**
- * Web wrapper: brand + platform CTAs above the wallet card frame.
+ * Web-only platform picker: fixed FAB expands to web / extension / Android.
+ * Not rendered on Capacitor native (Android/iOS shell).
+ */
+const PlatformFab: React.FC<{ onOpenWebWallet: () => void }> = ({ onOpenWebWallet }) => {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const close = useCallback(() => setOpen(false), []);
+  const toggle = useCallback(() => setOpen((prev) => !prev), []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close();
+    };
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null;
+      if (rootRef.current && target && !rootRef.current.contains(target)) {
+        close();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('touchstart', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('touchstart', onPointerDown);
+    };
+  }, [open, close]);
+
+  const handleOpenWebWallet = () => {
+    close();
+    onOpenWebWallet();
+  };
+
+  return (
+    <Box
+      ref={rootRef}
+      position="fixed"
+      zIndex={1400}
+      bottom="calc(1rem + env(safe-area-inset-bottom, 0px))"
+      right="calc(1rem + env(safe-area-inset-right, 0px))"
+      display="flex"
+      flexDirection="column"
+      alignItems="flex-end"
+      gap={2}
+    >
+      {open ? (
+        <VStack
+          id={PLATFORM_FAB_MENU_ID}
+          role="menu"
+          aria-label="Get Vidulum"
+          align="stretch"
+          spacing={2}
+          minW="220px"
+          p={2}
+          borderRadius="xl"
+          bg="#141414"
+          border="1px solid"
+          borderColor="whiteAlpha.200"
+          boxShadow="0 12px 32px rgba(0, 0, 0, 0.45)"
+        >
+          <Button
+            role="menuitem"
+            size="md"
+            justifyContent="flex-start"
+            bg="cyan.500"
+            color="white"
+            _hover={{ bg: 'cyan.600' }}
+            borderRadius="lg"
+            onClick={handleOpenWebWallet}
+          >
+            Open web wallet
+          </Button>
+          <Button
+            as={Link}
+            role="menuitem"
+            href={EXTENSION_INSTALL_URL}
+            isExternal
+            size="md"
+            justifyContent="flex-start"
+            variant="ghost"
+            color="white"
+            _hover={{ bg: 'whiteAlpha.100', textDecoration: 'none' }}
+            borderRadius="lg"
+            onClick={close}
+          >
+            Get browser extension
+          </Button>
+          <Button
+            as={Link}
+            role="menuitem"
+            href={ANDROID_APK_RELEASE_URL}
+            isExternal
+            size="md"
+            justifyContent="flex-start"
+            variant="ghost"
+            color="white"
+            _hover={{ bg: 'whiteAlpha.100', textDecoration: 'none' }}
+            borderRadius="lg"
+            onClick={close}
+          >
+            Get Android
+          </Button>
+        </VStack>
+      ) : null}
+
+      <IconButton
+        aria-label={open ? 'Close get Vidulum menu' : 'Get Vidulum'}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-controls={PLATFORM_FAB_MENU_ID}
+        icon={open ? <CloseIcon boxSize={3} /> : <AddIcon boxSize={3.5} />}
+        onClick={toggle}
+        w={14}
+        h={14}
+        borderRadius="full"
+        bg="cyan.500"
+        color="white"
+        _hover={{ bg: 'cyan.600' }}
+        _active={{ bg: 'cyan.700' }}
+        boxShadow="0 8px 24px rgba(0, 0, 0, 0.4)"
+      />
+    </Box>
+  );
+};
+
+/**
+ * Web wrapper: compact social/legal header + wallet card + platform FAB.
  * Capacitor native is edge-to-edge; legal links live under Settings → About & Legal.
  */
 const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -123,131 +258,60 @@ const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       align="center"
       justify="flex-start"
       bg="linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f0f23 100%)"
-      pt={{ base: 4, md: 8 }}
-      px={{ base: 3, md: 6 }}
+      pt={{ base: 3, md: 8 }}
+      px={{ base: 0, md: 6 }}
       pb={{ base: 0, md: 6 }}
     >
-      <VStack
+      <HStack
         spacing={{ base: 3, md: 4 }}
-        mb={{ base: 4, md: 5 }}
-        w="100%"
-        maxW="640px"
+        mb={{ base: 3, md: 4 }}
+        px={{ base: 3, md: 0 }}
+        flexWrap="wrap"
+        justify="center"
+        fontSize={{ base: 'sm', md: 'md' }}
         flexShrink={0}
-        textAlign="center"
       >
-        <Text
-          as="h1"
-          fontSize={{ base: '3xl', md: '4xl' }}
-          fontWeight="bold"
+        <Link
+          href="https://github.com/corey-code/vidulum-app"
+          isExternal
           color="white"
-          letterSpacing="tight"
-          lineHeight="1.1"
+          opacity={0.7}
+          _hover={{ opacity: 1 }}
+          aria-label="GitHub"
         >
-          Vidulum
-        </Text>
-        <Text color="whiteAlpha.700" fontSize={{ base: 'sm', md: 'md' }} maxW="28rem">
-          Cross-chain wallet for Cosmos, Bitcoin, EVM, and Solana — on web, extension, or Android.
-        </Text>
-
-        <Flex
-          direction={{ base: 'column', sm: 'row' }}
-          gap={2}
-          align="center"
-          justify="center"
-          flexWrap="wrap"
-          role="group"
-          aria-label="Get Vidulum"
+          <GitHubIcon boxSize={6} />
+        </Link>
+        <Link
+          href="https://x.com/VidulumApp"
+          isExternal
+          color="white"
+          opacity={0.7}
+          _hover={{ opacity: 1 }}
+          aria-label="X"
         >
-          <Button
-            size="md"
-            bg="cyan.500"
-            color="white"
-            _hover={{ bg: 'cyan.600' }}
-            borderRadius="xl"
-            onClick={openWebWallet}
-            flexShrink={0}
-          >
-            Open web wallet
-          </Button>
-          <Button
-            as={Link}
-            href={EXTENSION_INSTALL_URL}
-            isExternal
-            size="md"
-            variant="outline"
-            borderColor="whiteAlpha.400"
-            color="white"
-            _hover={{ bg: 'whiteAlpha.100', textDecoration: 'none' }}
-            borderRadius="xl"
-            flexShrink={0}
-          >
-            Get browser extension
-          </Button>
-          <Button
-            as={Link}
-            href={ANDROID_APK_RELEASE_URL}
-            isExternal
-            size="md"
-            variant="outline"
-            borderColor="whiteAlpha.400"
-            color="white"
-            _hover={{ bg: 'whiteAlpha.100', textDecoration: 'none' }}
-            borderRadius="xl"
-            flexShrink={0}
-          >
-            Get Android
-          </Button>
-        </Flex>
-
-        <HStack
-          spacing={{ base: 3, md: 4 }}
-          flexWrap="wrap"
-          justify="center"
-          fontSize={{ base: 'sm', md: 'md' }}
-          pt={1}
+          <XIcon boxSize={6} />
+        </Link>
+        <Link
+          href="https://vidulum.app/terms"
+          isExternal
+          color="white"
+          opacity={0.7}
+          _hover={{ opacity: 1, textDecoration: 'underline' }}
+          fontWeight="medium"
         >
-          <Link
-            href="https://github.com/corey-code/vidulum-app"
-            isExternal
-            color="white"
-            opacity={0.7}
-            _hover={{ opacity: 1 }}
-            aria-label="GitHub"
-          >
-            <GitHubIcon boxSize={6} />
-          </Link>
-          <Link
-            href="https://x.com/VidulumApp"
-            isExternal
-            color="white"
-            opacity={0.7}
-            _hover={{ opacity: 1 }}
-            aria-label="X"
-          >
-            <XIcon boxSize={6} />
-          </Link>
-          <Link
-            href="https://vidulum.app/terms"
-            isExternal
-            color="white"
-            opacity={0.7}
-            _hover={{ opacity: 1, textDecoration: 'underline' }}
-            fontWeight="medium"
-          >
-            Terms of Use
-          </Link>
-          <Link
-            href="https://vidulum.app/privacy"
-            isExternal
-            color="white"
-            opacity={0.7}
-            _hover={{ opacity: 1, textDecoration: 'underline' }}
-            fontWeight="medium"
-          >
-            Privacy Policy
-          </Link>
-        </HStack>
-      </VStack>
+          Terms of Use
+        </Link>
+        <Link
+          href="https://vidulum.app/privacy"
+          isExternal
+          color="white"
+          opacity={0.7}
+          _hover={{ opacity: 1, textDecoration: 'underline' }}
+          fontWeight="medium"
+        >
+          Privacy Policy
+        </Link>
+      </HStack>
 
       <Flex
         ref={walletRef}
@@ -266,6 +330,8 @@ const WebAppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
       >
         {children}
       </Flex>
+
+      <PlatformFab onOpenWebWallet={openWebWallet} />
     </Flex>
   );
 };
