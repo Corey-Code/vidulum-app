@@ -20,7 +20,7 @@ import { isNativePlatform } from '@/platform/native';
 
 /** Signed Android APK release (not AAB). */
 const ANDROID_APK_RELEASE_URL =
-  'https://github.com/Corey-Code/vidulum-app/releases/tag/android-v1.0-apk';
+  'https://github.com/Corey-Code/vidulum-app/releases/tag/android-v2.0';
 
 /**
  * No Chrome Web Store / Firefox Add-ons listing URL lives in this repo yet.
