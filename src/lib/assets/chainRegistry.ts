@@ -215,6 +215,15 @@ const bitcoinAssets: Record<string, RegistryAsset[]> = {
       coingeckoId: 'noso',
     },
   ],
+  'hth-mainnet': [
+    {
+      symbol: 'HTH',
+      name: 'Help The Homeless',
+      denom: 'sat',
+      decimals: 8,
+      logoUrl: 'https://hth-exp.wattxchange.app/hth-logo.png',
+    },
+  ],
 };
 
 // EVM assets
@@ -708,6 +717,7 @@ const tokenColors: Record<string, string> = {
   BTCZ: '#F7931A', // BitcoinZ orange
   DOGE: '#C2A633', // Dogecoin gold
   NOSO: '#1E88E5', // NOSO blue (Dash-derived)
+  HTH: '#1A9D7A', // HTH explorer accent (teal)
   // EVM
   ETH: '#627EEA',
   BNB: '#F0B90B',

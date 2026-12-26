@@ -9,6 +9,7 @@ import {
   TransactionInput,
   TransactionOutput,
 } from '@/lib/bitcoin/transaction';
+import { getUtxoAddress } from '@/lib/crypto/bitcoin';
 import { BitcoinNetworkConfig } from '@/lib/networks/types';
 import * as secp256k1 from '@noble/secp256k1';
 
@@ -45,6 +46,23 @@ const DOGECOIN_MAINNET: BitcoinNetworkConfig = {
   addressPrefix: {
     pubKeyHash: 0x1e,
     scriptHash: 0x16,
+  },
+};
+
+const HTH_MAINNET: BitcoinNetworkConfig = {
+  id: 'hth-mainnet',
+  name: 'Help The Homeless',
+  type: 'bitcoin',
+  enabled: true,
+  symbol: 'HTH',
+  decimals: 8,
+  coinType: 231,
+  network: 'mainnet',
+  apiUrls: [],
+  addressType: 'p2pkh',
+  addressPrefix: {
+    pubKeyHash: 0x64,
+    scriptHash: 0x28,
   },
 };
 
@@ -150,6 +168,46 @@ describe('UTXO Transaction Module', () => {
       expect(result.txid).toBeDefined();
       expect(result.vsize).toBe(result.size); // No witness discount for legacy
       expect(result.fee).toBe(10000000); // 0.1 DOGE
+    });
+
+    it('should build a legacy P2PKH transaction for HTH (Dash-lineage, no FORKID)', async () => {
+      const { privateKey, publicKey } = await generateTestKeys();
+      const changeAddress = getUtxoAddress(publicKey, 'hth-mainnet', 'p2pkh');
+      expect(changeAddress.startsWith('h')).toBe(true);
+
+      const inputs: TransactionInput[] = [
+        {
+          txid: '2'.repeat(64),
+          vout: 0,
+          value: 100_000_000, // 1 HTH
+        },
+      ];
+
+      const outputs: TransactionOutput[] = [
+        {
+          // Known abandon…about m/44'/231'/0'/0/0 vector
+          address: 'haRYBPSfJ3DKo8khFw7Z7ZzFcv5c4gABQQ',
+          value: 90_000_000,
+        },
+        {
+          address: changeAddress,
+          value: 9_000_000,
+        },
+      ];
+
+      const result = await buildTransaction({
+        inputs,
+        outputs,
+        privateKey,
+        publicKey,
+        network: HTH_MAINNET,
+      });
+
+      expect(result.txHex).toBeDefined();
+      expect(result.txid).toHaveLength(64);
+      expect(result.vsize).toBe(result.size); // legacy, no witness discount
+      expect(result.fee).toBe(1_000_000);
+      // HTH uses plain Bitcoin SIGHASH_ALL (no BCH/BSV FORKID) — same path as DOGE/NOSO.
     });
 
     it('should throw error for empty inputs', async () => {

@@ -17,6 +17,7 @@ import {
   DOGECOIN_MAINNET,
   FLUX_MAINNET,
   LITECOIN_MAINNET,
+  HTH_MAINNET,
   NOSO_MAINNET,
   RAVENCOIN_MAINNET,
   RITOCOIN_MAINNET,
@@ -142,6 +143,20 @@ describe('UTXO endpoint freshness', () => {
     expect(getExplorerTxUrl('noso-mainnet', 'abcd')).toBeNull();
   });
 
+  it('points HTH users at wattxchange hash-route explorer and keeps apiUrls empty', () => {
+    expect(HTH_MAINNET.coinType).toBe(231);
+    expect(HTH_MAINNET.addressPrefix?.pubKeyHash).toBe(0x64);
+    expect(HTH_MAINNET.addressPrefix?.scriptHash).toBe(0x28);
+    expect(HTH_MAINNET.apiUrls).toEqual([]);
+    expect(HTH_MAINNET.explorerUrl).toBe('https://hth-exp.wattxchange.app');
+    expect(getExplorerAccountUrl('hth-mainnet', 'hExample')).toBe(
+      'https://hth-exp.wattxchange.app/#/address/hExample'
+    );
+    expect(getExplorerTxUrl('hth-mainnet', 'abcd')).toBe(
+      'https://hth-exp.wattxchange.app/#/tx/abcd'
+    );
+  });
+
   it('keeps live explorers on BitcoinZ, Bitcoin, and Litecoin', () => {
     expect(BITCOINZ_MAINNET.explorerUrl).toBe('https://explorer.btcz.rocks');
     expect(BITCOIN_MAINNET.explorerUrl).toBe('https://blockstream.info');
@@ -164,11 +179,16 @@ describe('UTXO endpoint freshness', () => {
       BITCOINZ_MAINNET,
       DOGECOIN_MAINNET,
       NOSO_MAINNET,
+      HTH_MAINNET,
     ];
 
     nonEsplora.forEach((network) => {
       expect(network.apiUrls).toEqual([]);
     });
+  });
+
+  it('classifies the HTH wattxchange indexer as incompatible with Esplora', () => {
+    expect(usesIncompatibleUtxoApiHost('https://hth-api.wattxchange.app')).toBe(true);
   });
 
   it('classifies retired and incompatible hosts', () => {

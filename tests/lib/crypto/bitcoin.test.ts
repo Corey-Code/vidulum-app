@@ -102,6 +102,15 @@ describe('Bitcoin Crypto', () => {
       expect(noso.coinType).toBe(5);
       expect(noso.pubKeyHash).toBe(0x4c); // X addresses
     });
+
+    it('should have HTH configuration (coin type 231, h-prefix)', () => {
+      const hth = UTXO_NETWORKS['hth-mainnet'];
+      expect(hth).toBeDefined();
+      expect(hth.coinType).toBe(231);
+      expect(hth.pubKeyHash).toBe(0x64);
+      expect(hth.scriptHash).toBe(0x28);
+      expect(hth.wif).toBe(0xe4);
+    });
   });
 
   describe('getBitcoinDerivationPath', () => {

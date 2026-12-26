@@ -212,7 +212,7 @@ POST /tx                            - Broadcast transaction
 GET /fee-estimates                  - Get fee rates (optional)
 ```
 
-If the chain uses a different API format, you may need to add an adapter in `src/lib/bitcoin/client.ts`.
+If the chain uses a different API format, you may need to add an adapter (see `src/lib/bitcoin/hth-client.ts` for the wattxchange/HTH indexer pattern) and route it from `getBitcoinClient` — do not put non-Esplora bases in `apiUrls`.
 
 ### Endpoint Failover
 

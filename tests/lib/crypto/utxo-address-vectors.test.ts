@@ -138,6 +138,13 @@ describe('UTXO address vectors (other-wallet interoperability)', () => {
       expect(got.path).toBe("m/44'/5'/0'/0/0");
       expect(got.address).toBe('XoJA8qE3N2Y3jMLEtZ3vcN42qseZ8LvFf5');
     });
+
+    it("HTH (SLIP-0044 / chainparams coin type 231) m/44'/231'/0'/0/0", async () => {
+      const got = await deriveAddress(seed, 'hth-mainnet', 'p2pkh', 0);
+      expect(got.path).toBe("m/44'/231'/0'/0/0");
+      expect(got.address.startsWith('h')).toBe(true);
+      expect(got.address).toBe('haRYBPSfJ3DKo8khFw7Z7ZzFcv5c4gABQQ');
+    });
   });
 
   describe('Keyring uses the same account-0 addresses as other wallets', () => {
@@ -195,11 +202,13 @@ describe('UTXO address vectors (other-wallet interoperability)', () => {
       expect(bySymbol.DOGE.address).toBe('DBus3bamQjgJULBJtYXpEzDWQRwF5iwxgC');
       expect(bySymbol.RVN.address).toBe('RDjNvZL1TJQ7R8L23jDutdEioQG4eTC38V');
       expect(bySymbol.NOSO.address).toBe('XoJA8qE3N2Y3jMLEtZ3vcN42qseZ8LvFf5');
+      expect(bySymbol.HTH.address).toBe('haRYBPSfJ3DKo8khFw7Z7ZzFcv5c4gABQQ');
       expect(bySymbol.BTC.path).toBe("m/84'/0'/0'/0/0");
       expect(bySymbol.LTC.path).toBe("m/84'/2'/0'/0/0");
       expect(bySymbol.DOGE.path).toBe("m/44'/3'/0'/0/0");
       expect(bySymbol.ZEC.path).toBe("m/44'/133'/0'/0/0");
       expect(bySymbol.RVN.path).toBe("m/44'/175'/0'/0/0");
+      expect(bySymbol.HTH.path).toBe("m/44'/231'/0'/0/0");
     });
   });
 
