@@ -275,6 +275,32 @@ describe('EncryptedStorage', () => {
         });
         expect(EncryptedStorage.isLegacyPasswordlessSessionPayload(legacy)).toBe(true);
       });
+
+      it('wipes a leftover legacy empty-password session blob', async () => {
+        const legacy = JSON.stringify({
+          serialized: '{"type":"directsecp256k1hdwallet-v1"}',
+          aminoSerialized: '{"type":"secp256k1hdwallet-v1"}',
+        });
+        mockBrowser.storage.session.get.mockResolvedValueOnce({ serializedWallet: legacy });
+
+        await expect(EncryptedStorage.wipeLegacyPasswordlessSession()).resolves.toBe(true);
+        expect(mockBrowser.storage.session.remove).toHaveBeenCalledWith([
+          'vidulum_session',
+          'serializedWallet',
+          'lastActivity',
+        ]);
+      });
+
+      it('does not wipe a password-wrapped session payload', async () => {
+        const wrapped = await EncryptedStorage.encryptSessionSecret(
+          '{"serialized":"ciphertext"}',
+          testPassword
+        );
+        mockBrowser.storage.session.get.mockResolvedValueOnce({ serializedWallet: wrapped });
+
+        await expect(EncryptedStorage.wipeLegacyPasswordlessSession()).resolves.toBe(false);
+        expect(mockBrowser.storage.session.remove).not.toHaveBeenCalled();
+      });
     });
   });
 

@@ -11,6 +11,9 @@ import { TextEncoder, TextDecoder } from 'util';
 (globalThis as { __VITE_WALLETCONNECT_PROJECT_ID__?: string }).__VITE_WALLETCONNECT_PROJECT_ID__ =
   process.env.VITE_WALLETCONNECT_PROJECT_ID || '';
 
+// Extension unit tests exercise popup ↔ background messaging.
+(globalThis as { __IS_WEB_BUILD__?: boolean }).__IS_WEB_BUILD__ = false;
+
 // Polyfill TextEncoder/TextDecoder for jsdom
 if (typeof global.TextEncoder === 'undefined') {
   global.TextEncoder = TextEncoder;
@@ -76,6 +79,13 @@ const mockBrowser = {
     onSuspend: {
       addListener: jest.fn(),
     },
+    onInstalled: {
+      addListener: jest.fn(),
+    },
+    onStartup: {
+      addListener: jest.fn(),
+    },
+    getURL: jest.fn((path: string) => `chrome-extension://test-extension-id/${path}`),
     id: 'test-extension-id',
   },
 };

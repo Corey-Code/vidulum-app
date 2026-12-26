@@ -15,6 +15,7 @@ import { SUPPORTED_CHAINS } from '@/lib/cosmos/chains';
 import { coin } from '@cosmjs/stargate';
 import { networkRegistry } from '@/lib/networks';
 import { MessageType } from '@/types/messages';
+import { randomExportPassword } from '@/lib/crypto/export-password';
 import { DirectSecp256k1HdWallet, makeCosmoshubPath } from '@cosmjs/proto-signing';
 import {
   UtxoAddressStyle,
@@ -87,20 +88,22 @@ async function persistUnlockedSession(keyring: Keyring, password: string): Promi
  * Sync keyring state with background service worker
  * This ensures dApps can use the wallet when popup has unlocked
  * Note: Only works in extension builds, skipped in web builds
+ *
+ * The user password stays in popup memory. The live keyring is exported with a
+ * one-time password so the background can keep signing after this first sync.
  */
-async function syncKeyringWithBackground(
-  serializedKeyring: string,
-  password: string
-): Promise<void> {
+async function syncKeyringWithBackground(keyring: Keyring): Promise<void> {
   // Skip in web builds - no background service worker
   if (__IS_WEB_BUILD__) {
     return;
   }
 
   try {
+    const exportPassword = randomExportPassword();
+    const serializedKeyring = await keyring.serialize(exportPassword);
     const response = await browser.runtime.sendMessage({
       type: MessageType.SYNC_KEYRING,
-      payload: { serializedKeyring, password },
+      payload: { serializedKeyring, exportPassword },
     });
     if (response?.success) {
       console.log('Background service worker synced');
@@ -117,6 +120,9 @@ async function syncKeyringWithBackground(
  * Restore popup keyring from the background service worker's in-memory session.
  * Used when session storage holds a password-encrypted payload and the popup
  * no longer has the user password in memory (e.g. popup reopen).
+ *
+ * The CosmJS export and its one-time password arrive in two trusted messages
+ * so a single response cannot recover the mnemonic.
  */
 async function restoreKeyringFromBackground(): Promise<Keyring | null> {
   // Skip in web builds - no background service worker
@@ -125,18 +131,28 @@ async function restoreKeyringFromBackground(): Promise<Keyring | null> {
   }
 
   try {
-    const response = await browser.runtime.sendMessage({
+    const exportResponse = await browser.runtime.sendMessage({
       type: MessageType.GET_BACKGROUND_KEYRING,
     });
-    const serializedKeyring = response?.data?.serializedKeyring;
-    const exportPassword = response?.data?.exportPassword;
+    const serializedKeyring = exportResponse?.data?.serializedKeyring;
+    const handoffId = exportResponse?.data?.handoffId;
     if (
-      !response?.success ||
+      !exportResponse?.success ||
       typeof serializedKeyring !== 'string' ||
-      typeof exportPassword !== 'string'
+      typeof handoffId !== 'string'
     ) {
       return null;
     }
+
+    const secretResponse = await browser.runtime.sendMessage({
+      type: MessageType.GET_BACKGROUND_KEYRING_SECRET,
+      payload: { handoffId },
+    });
+    const exportPassword = secretResponse?.data?.exportPassword;
+    if (!secretResponse?.success || typeof exportPassword !== 'string') {
+      return null;
+    }
+
     const keyring = new Keyring();
     await keyring.restoreFromSerialized(serializedKeyring, exportPassword);
     return keyring;
@@ -454,11 +470,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
         let keyring: Keyring | null = null;
         let sessionPassword = unlockedSessionPassword;
 
-        if (
-          serializedWallet &&
-          EncryptedStorage.isLegacyPasswordlessSessionPayload(serializedWallet)
-        ) {
-          await EncryptedStorage.clearSession();
+        if (await EncryptedStorage.wipeLegacyPasswordlessSession()) {
+          // Legacy empty-password blob discarded; fall through to background restore or lock.
         } else if (serializedWallet && sessionPassword) {
           const plaintext = await EncryptedStorage.decryptSessionSecret(
             serializedWallet,
@@ -510,8 +523,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
           console.log('Restored wallet from session, accounts:', uniqueAccounts.length);
 
-          if (sessionPassword && serializedWallet) {
-            syncKeyringWithBackground(serializedWallet, sessionPassword);
+          if (sessionPassword) {
+            syncKeyringWithBackground(keyring);
           }
 
           const capability = unlockedCapability(keyring.getCapability());
@@ -564,8 +577,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
     await EncryptedStorage.saveWallet(mnemonic, password, accounts);
 
-    const encryptedWallet = await persistUnlockedSession(keyring, password);
-    syncKeyringWithBackground(encryptedWallet, password);
+    await persistUnlockedSession(keyring, password);
+    syncKeyringWithBackground(keyring);
 
     set(
       withPhase(
@@ -601,8 +614,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
     await EncryptedStorage.saveWallet(mnemonic, password, accounts);
 
-    const encryptedWallet = await persistUnlockedSession(keyring, password);
-    syncKeyringWithBackground(encryptedWallet, password);
+    await persistUnlockedSession(keyring, password);
+    syncKeyringWithBackground(keyring);
 
     set(
       withPhase(
@@ -669,8 +682,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
     const selectedChainId = preferences.selectedChainId || 'beezee-1';
 
-    const encryptedWallet = await persistUnlockedSession(keyring, password);
-    syncKeyringWithBackground(encryptedWallet, password);
+    await persistUnlockedSession(keyring, password);
+    syncKeyringWithBackground(keyring);
 
     set(
       withPhase(

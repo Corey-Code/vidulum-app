@@ -1,7 +1,9 @@
 import browser from 'webextension-polyfill';
 import { MessageType, Message, MessageResponse } from '@/types/messages';
 import { Keyring } from '@/lib/crypto/keyring';
+import { randomExportPassword } from '@/lib/crypto/export-password';
 import { EncryptedStorage } from '@/lib/storage/encrypted-storage';
+import { isTrustedExtensionUiSender } from '@/lib/extension/trusted-sender';
 import { getChainInfo, SUPPORTED_CHAINS } from '@/lib/cosmos/chains';
 import { initDeveloperModeLogging } from '@/lib/debug/developerMode';
 import { fromBech32 } from '@cosmjs/encoding';
@@ -31,6 +33,9 @@ class SessionManager {
 
     // Restore connected dApps from storage
     await this.loadConnections();
+
+    // Drop leftover empty-password session blobs even if the popup has not opened yet.
+    await EncryptedStorage.wipeLegacyPasswordlessSession();
 
     const sessionState = await EncryptedStorage.getSessionState();
     // expired is still "session present until popup clears" — treat as awaiting_sync so
@@ -201,16 +206,19 @@ browser.runtime.onMessage.addListener(
           return await handleVerifyArbitrary(origin, message.payload);
 
         case MessageType.UNLOCK_WALLET:
-          return await handleUnlock(message.payload);
+          return await handleUnlock(message.payload, sender);
 
         case MessageType.LOCK_WALLET:
-          return handleLock();
+          return await handleLock(sender);
 
         case MessageType.SYNC_KEYRING:
           return await handleSyncKeyring(message.payload, sender);
 
         case MessageType.GET_BACKGROUND_KEYRING:
           return await handleGetBackgroundKeyring(sender);
+
+        case MessageType.GET_BACKGROUND_KEYRING_SECRET:
+          return handleGetBackgroundKeyringSecret(message.payload, sender);
 
         case MessageType.GET_APPROVAL:
           return await handleGetApproval(message.payload);
@@ -561,7 +569,11 @@ async function handleVerifyArbitrary(origin: string, payload: any = {}): Promise
   }
 }
 
-async function handleUnlock(payload: any = {}): Promise<MessageResponse> {
+async function handleUnlock(payload: any = {}, sender?: unknown): Promise<MessageResponse> {
+  if (!isTrustedExtensionUiSender(sender)) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
   const { password } = payload;
 
   if (!password) {
@@ -592,30 +604,29 @@ async function handleUnlock(payload: any = {}): Promise<MessageResponse> {
   }
 }
 
-async function handleLock(): Promise<MessageResponse> {
+async function handleLock(sender?: unknown): Promise<MessageResponse> {
+  if (!isTrustedExtensionUiSender(sender)) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  clearPendingKeyringHandoff();
   sessionManager.clearKeyring();
   await EncryptedStorage.clearSession();
   return { success: true, data: null };
 }
 
-function isTrustedExtensionUiSender(sender: unknown): boolean {
-  if (!sender || typeof sender !== 'object') return false;
-  const candidate = sender as { id?: string; url?: string; tab?: unknown };
-  if (candidate.id && candidate.id !== browser.runtime.id) return false;
-  const url = typeof candidate.url === 'string' ? candidate.url : '';
-  try {
-    if (url.startsWith(browser.runtime.getURL(''))) return true;
-  } catch {
-    return false;
-  }
-  // Popup / side panel messages often omit url; content scripts always have a tab.
-  return !candidate.tab && candidate.id === browser.runtime.id;
-}
+const KEYRING_HANDOFF_TTL_MS = 15_000;
 
-function randomExportPassword(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+type PendingKeyringHandoff = {
+  id: string;
+  exportPassword: string;
+  expiresAt: number;
+};
+
+let pendingKeyringHandoff: PendingKeyringHandoff | null = null;
+
+function clearPendingKeyringHandoff(): void {
+  pendingKeyringHandoff = null;
 }
 
 async function handleSyncKeyring(payload: any = {}, sender?: unknown): Promise<MessageResponse> {
@@ -623,16 +634,19 @@ async function handleSyncKeyring(payload: any = {}, sender?: unknown): Promise<M
     return { success: false, error: 'Unauthorized' };
   }
 
-  const { serializedKeyring, password } = payload;
+  const { serializedKeyring, exportPassword, password } = payload;
 
-  if (!serializedKeyring || !password) {
-    return { success: false, error: 'Serialized keyring and password are required' };
+  if (password) {
+    return { success: false, error: 'User password must not be sent on keyring sync' };
+  }
+
+  if (!serializedKeyring || !exportPassword) {
+    return { success: false, error: 'Serialized keyring and export password are required' };
   }
 
   try {
-    const plaintext = await EncryptedStorage.decryptSessionSecret(serializedKeyring, password);
     const keyring = new Keyring();
-    await keyring.restoreFromSerialized(plaintext, password);
+    await keyring.restoreFromSerialized(serializedKeyring, exportPassword);
 
     sessionManager.setKeyring(keyring);
 
@@ -658,13 +672,39 @@ async function handleGetBackgroundKeyring(sender?: unknown): Promise<MessageResp
   try {
     const exportPassword = randomExportPassword();
     const serializedKeyring = await keyring.serialize(exportPassword);
-    return { success: true, data: { serializedKeyring, exportPassword } };
+    const handoffId = crypto.randomUUID();
+    pendingKeyringHandoff = {
+      id: handoffId,
+      exportPassword,
+      expiresAt: Date.now() + KEYRING_HANDOFF_TTL_MS,
+    };
+    return { success: true, data: { serializedKeyring, handoffId } };
   } catch (error) {
+    clearPendingKeyringHandoff();
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Failed to export keyring',
     };
   }
+}
+
+function handleGetBackgroundKeyringSecret(payload: any = {}, sender?: unknown): MessageResponse {
+  if (!isTrustedExtensionUiSender(sender)) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const handoffId = payload?.handoffId;
+  const pending = pendingKeyringHandoff;
+  clearPendingKeyringHandoff();
+
+  if (!pending || typeof handoffId !== 'string' || pending.id !== handoffId) {
+    return { success: false, error: 'Keyring handoff is not available' };
+  }
+  if (Date.now() > pending.expiresAt) {
+    return { success: false, error: 'Keyring handoff expired' };
+  }
+
+  return { success: true, data: { exportPassword: pending.exportPassword } };
 }
 
 // ============================================================================
@@ -969,11 +1009,28 @@ async function registerSidePanelContextMenu(): Promise<void> {
   });
 }
 
+async function wipeLegacySessionOnWorkerStart(): Promise<void> {
+  try {
+    await EncryptedStorage.wipeLegacyPasswordlessSession();
+  } catch {
+    // Session wipe must not block service-worker startup.
+  }
+}
+
 if (chrome.runtime?.onInstalled) {
   chrome.runtime.onInstalled.addListener(() => {
     void registerSidePanelContextMenu();
+    void wipeLegacySessionOnWorkerStart();
   });
 }
+
+if (chrome.runtime?.onStartup) {
+  chrome.runtime.onStartup.addListener(() => {
+    void wipeLegacySessionOnWorkerStart();
+  });
+}
+
+void wipeLegacySessionOnWorkerStart();
 
 if (chrome.contextMenus?.onClicked) {
   chrome.contextMenus.onClicked.addListener((info, tab) => {
@@ -993,5 +1050,6 @@ void registerSidePanelContextMenu();
 
 // Auto-lock on browser close
 browser.runtime.onSuspend.addListener(() => {
+  clearPendingKeyringHandoff();
   sessionManager.clearKeyring();
 });
