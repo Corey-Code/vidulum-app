@@ -566,6 +566,19 @@ export class EncryptedStorage {
     }
   }
 
+  /**
+   * Drop a leftover empty-password session blob. Returns true when a wipe ran.
+   * Safe to call from the service worker before the popup has opened.
+   */
+  static async wipeLegacyPasswordlessSession(): Promise<boolean> {
+    const serializedWallet = await this.getSerializedWallet();
+    if (!serializedWallet || !this.isLegacyPasswordlessSessionPayload(serializedWallet)) {
+      return false;
+    }
+    await this.clearSession();
+    return true;
+  }
+
   // User preferences (selected account, chain, etc.)
   static async savePreferences(preferences: {
     selectedAccountId?: string;
