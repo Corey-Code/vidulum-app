@@ -207,7 +207,10 @@ browser.runtime.onMessage.addListener(
           return handleLock();
 
         case MessageType.SYNC_KEYRING:
-          return await handleSyncKeyring(message.payload);
+          return await handleSyncKeyring(message.payload, sender);
+
+        case MessageType.GET_BACKGROUND_KEYRING:
+          return await handleGetBackgroundKeyring(sender);
 
         case MessageType.GET_APPROVAL:
           return await handleGetApproval(message.payload);
@@ -595,17 +598,41 @@ async function handleLock(): Promise<MessageResponse> {
   return { success: true, data: null };
 }
 
-async function handleSyncKeyring(payload: any = {}): Promise<MessageResponse> {
-  const { serializedKeyring } = payload;
+function isTrustedExtensionUiSender(sender: unknown): boolean {
+  if (!sender || typeof sender !== 'object') return false;
+  const candidate = sender as { id?: string; url?: string; tab?: unknown };
+  if (candidate.id && candidate.id !== browser.runtime.id) return false;
+  const url = typeof candidate.url === 'string' ? candidate.url : '';
+  try {
+    if (url.startsWith(browser.runtime.getURL(''))) return true;
+  } catch {
+    return false;
+  }
+  // Popup / side panel messages often omit url; content scripts always have a tab.
+  return !candidate.tab && candidate.id === browser.runtime.id;
+}
 
-  if (!serializedKeyring) {
-    return { success: false, error: 'Serialized keyring is required' };
+function randomExportPassword(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function handleSyncKeyring(payload: any = {}, sender?: unknown): Promise<MessageResponse> {
+  if (!isTrustedExtensionUiSender(sender)) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const { serializedKeyring, password } = payload;
+
+  if (!serializedKeyring || !password) {
+    return { success: false, error: 'Serialized keyring and password are required' };
   }
 
   try {
-    // Restore keyring from serialized data
+    const plaintext = await EncryptedStorage.decryptSessionSecret(serializedKeyring, password);
     const keyring = new Keyring();
-    await keyring.restoreFromSerialized(serializedKeyring);
+    await keyring.restoreFromSerialized(plaintext, password);
 
     sessionManager.setKeyring(keyring);
 
@@ -614,6 +641,28 @@ async function handleSyncKeyring(payload: any = {}): Promise<MessageResponse> {
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Failed to sync keyring',
+    };
+  }
+}
+
+async function handleGetBackgroundKeyring(sender?: unknown): Promise<MessageResponse> {
+  if (!isTrustedExtensionUiSender(sender)) {
+    return { success: false, error: 'Unauthorized' };
+  }
+
+  const keyring = sessionManager.getKeyring();
+  if (!keyring) {
+    return { success: false, error: 'Wallet is locked' };
+  }
+
+  try {
+    const exportPassword = randomExportPassword();
+    const serializedKeyring = await keyring.serialize(exportPassword);
+    return { success: true, data: { serializedKeyring, exportPassword } };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to export keyring',
     };
   }
 }

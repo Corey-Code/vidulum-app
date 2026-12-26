@@ -62,12 +62,36 @@ function withPhase(
   };
 }
 
+/** In-memory only: never written to session/local storage. */
+let unlockedSessionPassword: string | null = null;
+
+function rememberSessionPassword(password: string): void {
+  unlockedSessionPassword = password;
+}
+
+function forgetSessionPassword(): void {
+  unlockedSessionPassword = null;
+}
+
+async function persistUnlockedSession(keyring: Keyring, password: string): Promise<string> {
+  rememberSessionPassword(password);
+  const serializedWallet = await keyring.serialize(password);
+  const encryptedWallet = await EncryptedStorage.encryptSessionSecret(serializedWallet, password);
+  const sessionId = crypto.randomUUID();
+  await EncryptedStorage.setSession(sessionId, encryptedWallet);
+  await EncryptedStorage.setLastActivity();
+  return encryptedWallet;
+}
+
 /**
  * Sync keyring state with background service worker
  * This ensures dApps can use the wallet when popup has unlocked
  * Note: Only works in extension builds, skipped in web builds
  */
-async function syncKeyringWithBackground(serializedKeyring: string): Promise<void> {
+async function syncKeyringWithBackground(
+  serializedKeyring: string,
+  password: string
+): Promise<void> {
   // Skip in web builds - no background service worker
   if (__IS_WEB_BUILD__) {
     return;
@@ -76,7 +100,7 @@ async function syncKeyringWithBackground(serializedKeyring: string): Promise<voi
   try {
     const response = await browser.runtime.sendMessage({
       type: MessageType.SYNC_KEYRING,
-      payload: { serializedKeyring },
+      payload: { serializedKeyring, password },
     });
     if (response?.success) {
       console.log('Background service worker synced');
@@ -86,6 +110,39 @@ async function syncKeyringWithBackground(serializedKeyring: string): Promise<voi
   } catch (error) {
     console.warn('Failed to sync with background:', error);
     // Non-fatal - popup can still work, but dApps won't work until background is synced
+  }
+}
+
+/**
+ * Restore popup keyring from the background service worker's in-memory session.
+ * Used when session storage holds a password-encrypted payload and the popup
+ * no longer has the user password in memory (e.g. popup reopen).
+ */
+async function restoreKeyringFromBackground(): Promise<Keyring | null> {
+  // Skip in web builds - no background service worker
+  if (__IS_WEB_BUILD__) {
+    return null;
+  }
+
+  try {
+    const response = await browser.runtime.sendMessage({
+      type: MessageType.GET_BACKGROUND_KEYRING,
+    });
+    const serializedKeyring = response?.data?.serializedKeyring;
+    const exportPassword = response?.data?.exportPassword;
+    if (
+      !response?.success ||
+      typeof serializedKeyring !== 'string' ||
+      typeof exportPassword !== 'string'
+    ) {
+      return null;
+    }
+    const keyring = new Keyring();
+    await keyring.restoreFromSerialized(serializedKeyring, exportPassword);
+    return keyring;
+  } catch (error) {
+    console.warn('Failed to restore keyring from background:', error);
+    return null;
   }
 }
 
@@ -389,20 +446,37 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       return;
     }
 
-    // If we have an active session, try to restore the wallet from session storage
+    // If we have an active session, restore only when the payload can be decrypted
+    // with the in-memory user password, or from the background's in-memory keyring.
     if (sessionState === 'active') {
       const serializedWallet = await EncryptedStorage.getSerializedWallet();
-      if (serializedWallet) {
-        try {
-          // Restore the wallet from session storage
-          const keyring = new Keyring();
-          await keyring.restoreFromSerialized(serializedWallet);
+      try {
+        let keyring: Keyring | null = null;
+        let sessionPassword = unlockedSessionPassword;
 
-          // Load accounts
+        if (
+          serializedWallet &&
+          EncryptedStorage.isLegacyPasswordlessSessionPayload(serializedWallet)
+        ) {
+          await EncryptedStorage.clearSession();
+        } else if (serializedWallet && sessionPassword) {
+          const plaintext = await EncryptedStorage.decryptSessionSecret(
+            serializedWallet,
+            sessionPassword
+          );
+          keyring = new Keyring();
+          await keyring.restoreFromSerialized(plaintext, sessionPassword);
+        }
+
+        if (!keyring) {
+          keyring = await restoreKeyringFromBackground();
+          sessionPassword = unlockedSessionPassword;
+        }
+
+        if (keyring) {
           const walletData = await EncryptedStorage.loadWalletMetadata();
           const keyringAccounts = keyring.getAccounts();
 
-          // Restore account names
           if (walletData) {
             walletData.accounts.forEach((storedAcc, i) => {
               if (keyringAccounts[i]) {
@@ -411,11 +485,9 @@ export const useWalletStore = create<WalletState>((set, get) => ({
             });
           }
 
-          // Load imported accounts
           const importedAccounts = await EncryptedStorage.getImportedAccounts();
           const allAccounts = [...keyringAccounts, ...importedAccounts];
 
-          // Deduplicate accounts by address (keep first occurrence, which is main wallet)
           const seenAddresses = new Set<string>();
           const uniqueAccounts = allAccounts.filter((acc) => {
             if (seenAddresses.has(acc.address)) {
@@ -426,7 +498,6 @@ export const useWalletStore = create<WalletState>((set, get) => ({
             return true;
           });
 
-          // Restore selected account
           let selectedAccount = uniqueAccounts[0] || null;
           if (preferences.selectedAccountId) {
             const savedAccount = uniqueAccounts.find(
@@ -439,8 +510,9 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
           console.log('Restored wallet from session, accounts:', uniqueAccounts.length);
 
-          // Sync with background service worker so dApps can use the wallet
-          syncKeyringWithBackground(serializedWallet);
+          if (sessionPassword && serializedWallet) {
+            syncKeyringWithBackground(serializedWallet, sessionPassword);
+          }
 
           const capability = unlockedCapability(keyring.getCapability());
           set(
@@ -453,10 +525,15 @@ export const useWalletStore = create<WalletState>((set, get) => ({
             })
           );
           return;
-        } catch (error) {
-          console.error('Failed to restore wallet from session:', error);
-          // Fall through to locked state
         }
+
+        if (serializedWallet) {
+          // Password-encrypted (or unknown) payload with no password in memory:
+          // do not attempt empty-password restore. Keep the encrypted blob; user unlocks.
+        }
+      } catch (error) {
+        console.error('Failed to restore wallet from session:', error);
+        // Fall through to locked state
       }
     }
 
@@ -487,11 +564,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
     await EncryptedStorage.saveWallet(mnemonic, password, accounts);
 
-    // Serialize wallet for session storage (includes derived Bitcoin/EVM addresses)
-    const serializedWallet = await keyring.serialize();
-    const sessionId = crypto.randomUUID();
-    await EncryptedStorage.setSession(sessionId, serializedWallet);
-    await EncryptedStorage.setLastActivity();
+    const encryptedWallet = await persistUnlockedSession(keyring, password);
+    syncKeyringWithBackground(encryptedWallet, password);
 
     set(
       withPhase(
@@ -527,11 +601,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
     await EncryptedStorage.saveWallet(mnemonic, password, accounts);
 
-    // Serialize wallet for session storage (includes derived Bitcoin/EVM addresses)
-    const serializedWallet = await keyring.serialize();
-    const sessionId = crypto.randomUUID();
-    await EncryptedStorage.setSession(sessionId, serializedWallet);
-    await EncryptedStorage.setLastActivity();
+    const encryptedWallet = await persistUnlockedSession(keyring, password);
+    syncKeyringWithBackground(encryptedWallet, password);
 
     set(
       withPhase(
@@ -598,14 +669,8 @@ export const useWalletStore = create<WalletState>((set, get) => ({
 
     const selectedChainId = preferences.selectedChainId || 'beezee-1';
 
-    // Serialize wallet for session storage (includes all derived Bitcoin/EVM addresses)
-    const serializedWallet = await keyring.serialize();
-    const sessionId = crypto.randomUUID();
-    await EncryptedStorage.setSession(sessionId, serializedWallet);
-    await EncryptedStorage.setLastActivity(); // Start activity tracking
-
-    // Sync with background service worker so dApps can use the wallet
-    syncKeyringWithBackground(serializedWallet);
+    const encryptedWallet = await persistUnlockedSession(keyring, password);
+    syncKeyringWithBackground(encryptedWallet, password);
 
     set(
       withPhase(
@@ -628,6 +693,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
       return;
     }
 
+    forgetSessionPassword();
     await EncryptedStorage.clearSession();
     const { keyring } = get();
 
@@ -645,6 +711,7 @@ export const useWalletStore = create<WalletState>((set, get) => ({
   },
 
   resetWallet: async () => {
+    forgetSessionPassword();
     const { keyring } = get();
 
     if (keyring) {
@@ -1752,8 +1819,15 @@ export const useWalletStore = create<WalletState>((set, get) => ({
     if (!keyring) return;
 
     try {
-      const serializedWallet = await keyring.serialize();
-      await EncryptedStorage.updateSerializedWallet(serializedWallet);
+      if (!unlockedSessionPassword) {
+        return;
+      }
+      const serializedWallet = await keyring.serialize(unlockedSessionPassword);
+      const encryptedWallet = await EncryptedStorage.encryptSessionSecret(
+        serializedWallet,
+        unlockedSessionPassword
+      );
+      await EncryptedStorage.updateSerializedWallet(encryptedWallet);
     } catch (error) {
       console.error('Failed to update session:', error);
     }
