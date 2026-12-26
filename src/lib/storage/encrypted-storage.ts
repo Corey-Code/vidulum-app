@@ -525,6 +525,47 @@ export class EncryptedStorage {
     await browser.storage.session.remove([this.SESSION_KEY, 'serializedWallet', 'lastActivity']);
   }
 
+  /**
+   * Wrap a keyring session payload with the same PBKDF2 + AES-GCM used for
+   * persistent wallet storage. The stored blob cannot be decrypted without `password`.
+   */
+  static async encryptSessionSecret(plaintext: string, password: string): Promise<string> {
+    if (!password) {
+      throw new Error('Password is required to encrypt session payload');
+    }
+    const salt = this.generateSalt();
+    const key = await this.deriveKey(password, salt);
+    const data = await this.encrypt(plaintext, key);
+    return JSON.stringify({ v: 1, salt, data });
+  }
+
+  static async decryptSessionSecret(payload: string, password: string): Promise<string> {
+    if (!password) {
+      throw new Error('Password is required to decrypt session payload');
+    }
+    let parsed: { v?: number; salt?: string; data?: string };
+    try {
+      parsed = JSON.parse(payload);
+    } catch {
+      throw new Error('Unrecognized session payload');
+    }
+    if (parsed?.v !== 1 || !parsed.salt || !parsed.data) {
+      throw new Error('Unrecognized session payload');
+    }
+    const key = await this.deriveKey(password, parsed.salt);
+    return this.decrypt(parsed.data, key);
+  }
+
+  /** Legacy unlocked-session blobs were CosmJS JSON decryptable with an empty password. */
+  static isLegacyPasswordlessSessionPayload(payload: string): boolean {
+    try {
+      const parsed = JSON.parse(payload) as { v?: number; serialized?: string; data?: string };
+      return Boolean(parsed && typeof parsed.serialized === 'string' && parsed.v !== 1);
+    } catch {
+      return false;
+    }
+  }
+
   // User preferences (selected account, chain, etc.)
   static async savePreferences(preferences: {
     selectedAccountId?: string;

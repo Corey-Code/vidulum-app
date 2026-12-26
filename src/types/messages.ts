@@ -13,6 +13,7 @@ export enum MessageType {
   UNLOCK_WALLET = 'unlockWallet',
   LOCK_WALLET = 'lockWallet',
   SYNC_KEYRING = 'syncKeyring', // Sync serialized keyring from popup to background
+  GET_BACKGROUND_KEYRING = 'getBackgroundKeyring', // Popup restore from in-memory background keyring
   GET_ACCOUNTS = 'getAccounts',
   GET_BALANCE = 'getBalance',
 

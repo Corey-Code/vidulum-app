@@ -250,6 +250,32 @@ describe('EncryptedStorage', () => {
         ]);
       });
     });
+
+    describe('session secret wrapping', () => {
+      it('encrypts session payloads so an empty password cannot decrypt them', async () => {
+        const wrapped = await EncryptedStorage.encryptSessionSecret(
+          '{"serialized":"ciphertext"}',
+          testPassword
+        );
+
+        expect(EncryptedStorage.isLegacyPasswordlessSessionPayload(wrapped)).toBe(false);
+        await expect(EncryptedStorage.decryptSessionSecret(wrapped, '')).rejects.toThrow(
+          /Password is required/
+        );
+        await expect(EncryptedStorage.decryptSessionSecret(wrapped, 'wrong-password')).rejects.toThrow();
+        await expect(EncryptedStorage.decryptSessionSecret(wrapped, testPassword)).resolves.toBe(
+          '{"serialized":"ciphertext"}'
+        );
+      });
+
+      it('detects legacy passwordless CosmJS session payloads', () => {
+        const legacy = JSON.stringify({
+          serialized: '{"type":"directsecp256k1hdwallet-v1"}',
+          aminoSerialized: '{"type":"secp256k1hdwallet-v1"}',
+        });
+        expect(EncryptedStorage.isLegacyPasswordlessSessionPayload(legacy)).toBe(true);
+      });
+    });
   });
 
   describe('Preferences', () => {

@@ -1047,15 +1047,18 @@ export class Keyring {
     return account?.publicKey;
   }
 
-  // Serialize wallet for session storage (keeps wallet unlocked across popup opens)
-  async serialize(): Promise<string> {
+  // Serialize wallet for session storage (keeps wallet unlocked across popup opens).
+  // CosmJS serialize encrypts the BIP39 mnemonic; the password must be the user
+  // password (or another secret that is not stored next to the payload).
+  async serialize(password: string): Promise<string> {
     if (!this.wallet || !this.aminoWallet) {
       throw new Error('Wallet not initialized');
     }
-    // Both wallet types have serialize methods that encrypt with a password
-    // We use an empty password since this is just for session storage
-    const serialized = await this.wallet.serialize('');
-    const aminoSerialized = await this.aminoWallet.serialize('');
+    if (!password) {
+      throw new Error('Password is required to serialize wallet session');
+    }
+    const serialized = await this.wallet.serialize(password);
+    const aminoSerialized = await this.aminoWallet.serialize(password);
 
     // Serialize Bitcoin accounts (excluding private keys for safety in session)
     const bitcoinAccountsData: Array<{
@@ -1147,14 +1150,17 @@ export class Keyring {
   }
 
   // Restore wallet from serialized data
-  async restoreFromSerialized(serializedData: string): Promise<void> {
+  async restoreFromSerialized(serializedData: string, password: string): Promise<void> {
+    if (!password) {
+      throw new Error('Password is required to restore wallet session');
+    }
     const data = JSON.parse(serializedData);
-    this.wallet = await DirectSecp256k1HdWallet.deserialize(data.serialized, '');
+    this.wallet = await DirectSecp256k1HdWallet.deserialize(data.serialized, password);
     this.prefix = data.prefix || 'bze';
 
     // Restore amino wallet if available
     if (data.aminoSerialized) {
-      this.aminoWallet = await Secp256k1HdWallet.deserialize(data.aminoSerialized, '');
+      this.aminoWallet = await Secp256k1HdWallet.deserialize(data.aminoSerialized, password);
     } else {
       this.aminoWallet = null;
     }
