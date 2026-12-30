@@ -233,8 +233,8 @@ describe('Network Registry', () => {
         expect(alt.enabled).toBe(true);
         expect(alt.nativeCurrency.symbol).toBe('ALT');
         expect(alt.rpcUrls).toEqual([
-          'https://2330.rpc.thirdweb.com',
-          'https://altcoinchain.rpc.thirdweb.com',
+          'https://rpc.wattxchange.app',
+          'https://alt-rpc-live.wattxchange.app',
         ]);
         expect(alt.explorerUrl).toBe('https://alt-exp.wattxchange.app');
       });

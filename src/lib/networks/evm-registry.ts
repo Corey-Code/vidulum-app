@@ -21,9 +21,7 @@
  * Leftover Avalanche snowscan.xyz explorer refreshed 2026-09-20 after
  * the host started returning a Cloudflare 403 interstitial. Official
  * Ava Labs C-Chain explorer pages remain public.
- * Altcoinchain (2330) added 2026-12-09: ethereum-lists only lists dead
- * rpc.wattxchange.app; verified thirdweb public hops answer eth_chainId
- * 0x91a. Explorer: alt-exp.wattxchange.app (ALTScan).
+ * Altcoinchain (2330) added 2026-12-09, RPCs re-verified 2026-12-30.
  */
 
 import { EvmNetworkConfig } from './types';
@@ -214,11 +212,10 @@ export const EVM_REGISTRY_CHAINS: EvmRegistryConfig[] = [
     coinType: 60,
     chainId: 2330,
     rpcUrls: [
-      // ethereum-lists lists only rpc.wattxchange.app (Cloudflare 1033).
-      // Official altcoinchain.org RPC hosts are DNS-dead. Verified live
-      // thirdweb public hops answer eth_chainId 0x91a (2330).
-      'https://2330.rpc.thirdweb.com',
-      'https://altcoinchain.rpc.thirdweb.com'
+      // Both hops share one operator. thirdweb answers eth_chainId for 2330
+      // but fails balance, block, and gas reads, so it is not a usable hop.
+      'https://rpc.wattxchange.app',
+      'https://alt-rpc-live.wattxchange.app'
     ],
     nativeCurrency: {
       name: 'Altcoin',

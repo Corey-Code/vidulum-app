@@ -51,9 +51,7 @@ const DEPRECATED_EVM_ENDPOINT_HOSTS = [
   '1rpc.io/eth',
   'https://1rpc.io/sepolia',
   'snowscan.xyz',
-  // Altcoinchain (2330): wattxchange origin down (CF 1033); altcoinchain.org DNS dead
-  'rpc.wattxchange.app',
-  'alt-rpc-live.wattxchange.app',
+  // Altcoinchain (2330): altcoinchain.org DNS dead
   'rpc0.altcoinchain.org',
   'rpc.altcoinchain.org',
   'explorer.altcoinchain.org',
@@ -61,7 +59,7 @@ const DEPRECATED_EVM_ENDPOINT_HOSTS = [
 
 // Keep in sync with src/lib/networks/evm-endpoints.ts EVM_RPC_SUPPLEMENTS
 const EVM_RPC_SUPPLEMENTS: Readonly<Record<number, readonly string[]>> = {
-  2330: ['https://2330.rpc.thirdweb.com', 'https://altcoinchain.rpc.thirdweb.com'],
+  2330: ['https://alt-rpc-live.wattxchange.app'],
 };
 
 const CHAINS_JSON_URL = 'https://chainid.network/chains.json';

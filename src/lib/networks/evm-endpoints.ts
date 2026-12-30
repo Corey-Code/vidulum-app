@@ -16,9 +16,7 @@
  * Avalanche snowscan.xyz then lingered after the explorer started
  * returning a Cloudflare 403 interstitial. Official Ava Labs C-Chain
  * explorer pages on subnets.avax.network remain public. Leftover
- * Altcoinchain wattxchange / altcoinchain.org RPCs and the older
- * expedition explorer then lingered after Cloudflare 1033 / NXDOMAIN
- * failures; only thirdweb public hops answered eth_chainId 2330. Keep
+ * Altcoinchain altcoinchain.org RPCs and explorer are DNS-dead. Keep
  * those hosts out of advertised lists so the first hop can succeed.
  */
 
@@ -51,22 +49,20 @@ export const DEPRECATED_EVM_ENDPOINT_HOSTS = [
   '1rpc.io/eth',
   'https://1rpc.io/sepolia',
   'snowscan.xyz',
-  // Altcoinchain (2330): wattxchange origin down (CF 1033); altcoinchain.org DNS dead
-  'rpc.wattxchange.app',
-  'alt-rpc-live.wattxchange.app',
+  // Altcoinchain (2330): altcoinchain.org DNS dead
   'rpc0.altcoinchain.org',
   'rpc.altcoinchain.org',
   'explorer.altcoinchain.org',
 ] as const;
 
 /**
- * Public RPCs that are live for a chain but missing (or only dead hosts)
- * in ethereum-lists/chains. Merged after filtering upstream RPC lists.
+ * Public RPCs that are live for a chain but missing from
+ * ethereum-lists/chains. Merged after filtering upstream RPC lists.
  */
 export const EVM_RPC_SUPPLEMENTS: Readonly<Record<number, readonly string[]>> = {
-  // Altcoinchain: ethereum-lists currently lists only rpc.wattxchange.app (dead).
-  // thirdweb public hops answer eth_chainId 0x91a (2330).
-  2330: ['https://2330.rpc.thirdweb.com', 'https://altcoinchain.rpc.thirdweb.com'],
+  // Altcoinchain: ethereum-lists lists only rpc.wattxchange.app. thirdweb is left
+  // out because it answers eth_chainId but fails balance, block, and gas reads.
+  2330: ['https://alt-rpc-live.wattxchange.app'],
 };
 
 export function evmEndpointHaystack(rpcUrls: readonly string[], explorerUrl?: string): string {
