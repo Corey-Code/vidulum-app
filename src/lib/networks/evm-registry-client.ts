@@ -64,8 +64,8 @@ interface EvmRegistryCache {
 /**
  * Filter RPC URLs to only include usable public endpoints
  */
-function filterRpcUrls(urls: string[]): string[] {
-  return filterPublicEvmRpcUrls(urls);
+function filterRpcUrls(urls: string[], chainId?: number): string[] {
+  return filterPublicEvmRpcUrls(urls, { chainId });
 }
 
 /**
@@ -176,7 +176,7 @@ class EvmRegistryClient {
     if (chain.status === 'deprecated') return null;
     if (chain.redFlags && chain.redFlags.length > 0) return null;
 
-    const rpcUrls = filterRpcUrls(chain.rpc);
+    const rpcUrls = filterRpcUrls(chain.rpc, chain.chainId);
     if (rpcUrls.length === 0) return null;
 
     const explorer = selectPublicEvmExplorer(chain.explorers);

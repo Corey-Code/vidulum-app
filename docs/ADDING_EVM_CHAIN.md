@@ -90,8 +90,9 @@ The runtime client:
   moonriver.unitedbloc.com, leftover discontinued 1rpc.io/eth, leftover
   1rpc.io/sepolia (old public path; use public.1rpc.io/sepolia), leftover
   Avalanche snowscan.xyz (Cloudflare 403; use the official Ava Labs
-  C-Chain explorer), and old Polygon/Fantom/Moonbeam gateways). See
-  `src/lib/networks/evm-endpoints.ts`.
+  C-Chain explorer), DNS-dead Altcoinchain
+  altcoinchain.org RPC and explorer hosts, and old Polygon/Fantom/Moonbeam
+  gateways). See `src/lib/networks/evm-endpoints.ts`.
 
 ## Method 3: Manual Configuration (Legacy)
 
@@ -227,6 +228,7 @@ timeout), DNS-dead `zkevm.polygonscan.com`, leftover
 path; intermittent 403 after 1RPC moved public hops to
 `public.1rpc.io`), leftover `snowscan.xyz` (Cloudflare 403
 interstitial; official Ava Labs C-Chain explorer remains public),
+DNS-dead Altcoinchain `altcoinchain.org` RPC and explorer hosts,
 or the old Polygon/Fantom/Moonbeam gateways.
 
 ### Pre-bundled Chains
@@ -241,6 +243,7 @@ The following chains are pre-bundled by default:
 | Polygon           | 137      | ✅      |
 | Base              | 8453     | ✅      |
 | Arbitrum One      | 42161    | ✅      |
+| Altcoinchain      | 2330     | ✅      |
 | Cronos            | 25       | ☐       |
 | Gnosis            | 100      | ☐       |
 | Fantom            | 250      | ☐       |

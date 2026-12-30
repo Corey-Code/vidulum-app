@@ -21,6 +21,7 @@
  * Leftover Avalanche snowscan.xyz explorer refreshed 2026-09-20 after
  * the host started returning a Cloudflare 403 interstitial. Official
  * Ava Labs C-Chain explorer pages remain public.
+ * Altcoinchain (2330) added 2026-12-09, RPCs re-verified 2026-12-30.
  */
 
 import { EvmNetworkConfig } from './types';
@@ -198,6 +199,33 @@ export const EVM_REGISTRY_CHAINS: EvmRegistryConfig[] = [
     explorerAccountPath: '/address/{address}',
     explorerTxPath: '/tx/{txHash}',
     infoUrl: 'https://arbitrum.io',
+    isTestnet: false
+  },
+  {
+    id: 'alt-mainnet',
+    name: 'Altcoinchain',
+    shortName: 'alt',
+    type: 'evm',
+    enabled: true,
+    symbol: 'ALT',
+    decimals: 18,
+    coinType: 60,
+    chainId: 2330,
+    rpcUrls: [
+      // Both hops share one operator. thirdweb answers eth_chainId for 2330
+      // but fails balance, block, and gas reads, so it is not a usable hop.
+      'https://rpc.wattxchange.app',
+      'https://alt-rpc-live.wattxchange.app'
+    ],
+    nativeCurrency: {
+      name: 'Altcoin',
+      symbol: 'ALT',
+      decimals: 18
+    },
+    explorerUrl: 'https://alt-exp.wattxchange.app',
+    explorerAccountPath: '/address/{address}',
+    explorerTxPath: '/tx/{txHash}',
+    infoUrl: 'https://github.com/Altcoinchain/go-altcoinchain',
     isTestnet: false
   },
   {

@@ -11,6 +11,8 @@
  * 1rpc.io/sepolia then lingered after 1RPC moved public hops to
  * public.1rpc.io. Leftover Avalanche snowscan.xyz then lingered
  * after the explorer started returning a Cloudflare 403 interstitial.
+ * Altcoinchain altcoinchain.org hosts are DNS-dead, and thirdweb answers
+ * eth_chainId for 2330 without serving balance, block, or gas reads.
  * This keeps EVM RPC and explorer lists honest.
  */
 
@@ -57,6 +59,7 @@ describe('EVM endpoint freshness', () => {
       'pol-mainnet',
       'base-mainnet',
       'arb1-mainnet',
+      'alt-mainnet',
     ]);
 
     ADVERTISED_EVM_IDS.forEach((id) => {
@@ -68,6 +71,30 @@ describe('EVM endpoint freshness', () => {
         expect(endpoint).toMatch(/^https:\/\//);
       });
     });
+  });
+
+  it('wires Altcoinchain to RPCs that serve wallet reads and ALTScan', () => {
+    const alt = getEvmChainByInternalId('alt-mainnet');
+    expect(alt).toMatchObject({
+      name: 'Altcoinchain',
+      symbol: 'ALT',
+      decimals: 18,
+      coinType: 60,
+      chainId: 2330,
+      enabled: true,
+      explorerUrl: 'https://alt-exp.wattxchange.app',
+      explorerAccountPath: '/address/{address}',
+      explorerTxPath: '/tx/{txHash}',
+    });
+    expect(alt?.rpcUrls).toEqual([
+      'https://rpc.wattxchange.app',
+      'https://alt-rpc-live.wattxchange.app',
+    ]);
+    expect(endpointHaystack(alt!)).not.toContain('thirdweb.com');
+    expect(endpointHaystack(alt!)).not.toContain('altcoinchain.org');
+    expect(getExplorerTxUrl('alt-mainnet', 'abcd')).toBe(
+      'https://alt-exp.wattxchange.app/tx/abcd'
+    );
   });
 
   it('replaces Polygon\'s retired first-hop hosts with public RPCs', () => {
@@ -193,6 +220,10 @@ describe('EVM endpoint freshness', () => {
     expect(usesDeprecatedEvmHost('https://1rpc.io/eth')).toBe(true);
     expect(usesDeprecatedEvmHost('https://1rpc.io/sepolia')).toBe(true);
     expect(usesDeprecatedEvmHost('https://snowscan.xyz')).toBe(true);
+    expect(usesDeprecatedEvmHost('https://rpc.wattxchange.app')).toBe(false);
+    expect(usesDeprecatedEvmHost('https://alt-rpc-live.wattxchange.app')).toBe(false);
+    expect(usesDeprecatedEvmHost('https://rpc0.altcoinchain.org')).toBe(true);
+    expect(usesDeprecatedEvmHost('https://explorer.altcoinchain.org')).toBe(true);
     expect(usesDeprecatedEvmHost('https://subnets.avax.network/c-chain')).toBe(false);
     expect(usesDeprecatedEvmHost('https://public.1rpc.io/sepolia')).toBe(false);
     expect(usesDeprecatedEvmHost('https://ethereum-rpc.publicnode.com')).toBe(false);
@@ -218,6 +249,10 @@ describe('EVM endpoint freshness', () => {
       'https://eth.drpc.org',
       'https://public.1rpc.io/sepolia',
     ]);
+
+    expect(
+      filterPublicEvmRpcUrls(['https://rpc.wattxchange.app'], { chainId: 2330 })
+    ).toEqual(['https://rpc.wattxchange.app', 'https://alt-rpc-live.wattxchange.app']);
 
     expect(
       selectPublicEvmExplorer([
