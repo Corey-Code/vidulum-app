@@ -21,7 +21,7 @@ describe('BsvClient (WhatsOnChain adapter)', () => {
 
   it('exposes WhatsOnChain base and default fee', () => {
     expect(BSV_WHATSONCHAIN_BASE).toBe('https://api.whatsonchain.com/v1/bsv/main');
-    expect(BSV_DEFAULT_FEE_SAT_PER_BYTE).toBe(1);
+    expect(BSV_DEFAULT_FEE_SAT_PER_BYTE).toBe(0.1);
   });
 
   it('getBitcoinClient routes bsv-mainnet to BsvClient', () => {
@@ -95,9 +95,9 @@ describe('BsvClient (WhatsOnChain adapter)', () => {
 
     const client = new BsvClient();
     const fees = await client.getFeeEstimates();
-    expect(fees.halfHourFee).toBe(1);
-    expect(fees.fastestFee).toBe(1);
-    expect(fees.minimumFee).toBe(1);
+    expect(fees.halfHourFee).toBe(0.1);
+    expect(fees.fastestFee).toBe(0.1);
+    expect(fees.minimumFee).toBe(0.1);
   });
 
   it('broadcasts via POST /tx/raw with txhex JSON (no real funds)', async () => {
@@ -150,5 +150,28 @@ describe('BsvClient (WhatsOnChain adapter)', () => {
     expect(txs[0].txid).toBe('cc'.repeat(32));
     expect(txs[0].status.confirmed).toBe(true);
     expect(txs[0].status.block_height).toBe(10);
+  });
+
+  it('returns the newest 20 history entries, which WhatsOnChain lists first', async () => {
+    // Index 0 is newest. A tail slice would return the oldest entries instead.
+    const history = Array.from({ length: 25 }, (_, i) => ({
+      tx_hash: i.toString(16).padStart(64, '0'),
+      height: 1000 - i,
+    }));
+
+    global.fetch = jest.fn().mockImplementation(async (url: string) => {
+      if (String(url).endsWith('/history')) {
+        return { ok: true, json: async () => history };
+      }
+      return { ok: false, status: 404, text: async () => 'missing' };
+    }) as unknown as typeof fetch;
+
+    const client = new BsvClient();
+    const txs = await client.getTransactions('1BoatSLRHtKNngkdXEeobR76b53LETtpyT');
+    expect(txs).toHaveLength(20);
+    expect(txs[0].txid).toBe(history[0].tx_hash);
+    expect(txs[19].txid).toBe(history[19].tx_hash);
+    expect(txs.map((tx) => tx.txid)).not.toContain(history[24].tx_hash);
+    expect(txs[0].status.block_height).toBe(1000);
   });
 });

@@ -24,8 +24,11 @@ import type {
 /** Public WhatsOnChain mainnet base (no secrets). */
 export const BSV_WHATSONCHAIN_BASE = 'https://api.whatsonchain.com/v1/bsv/main';
 
-/** Recommended ~100 sat/KB ≈ 1 sat/byte floor for integer fee rates. */
-export const BSV_DEFAULT_FEE_SAT_PER_BYTE = 1;
+/**
+ * Recommended BSV fee is ~100 sat/KB, which is 0.1 sat/byte.
+ * Callers multiply by byte size and ceil, so a fractional rate is intentional.
+ */
+export const BSV_DEFAULT_FEE_SAT_PER_BYTE = 0.1;
 
 interface WocBalance {
   confirmed?: number;
@@ -233,8 +236,8 @@ export class BsvClient {
   }
 
   /**
-   * BSV fees are typically ~100 sat/KB. Expose a flat 1 sat/byte schedule so
-   * existing sat/vB callers remain integer-safe.
+   * BSV fees are typically ~100 sat/KB (0.1 sat/byte). Do not round that up
+   * to 1 sat/byte — that overpays by about 10x.
    */
   async getFeeEstimates(): Promise<FeeEstimates> {
     try {
@@ -242,7 +245,7 @@ export class BsvClient {
       const minBtcPerKb = mempool.mempoolminfee ?? 0;
       const satPerByte = Math.max(
         BSV_DEFAULT_FEE_SAT_PER_BYTE,
-        Math.ceil((minBtcPerKb * 1e8) / 1000)
+        (minBtcPerKb * 1e8) / 1000
       );
       return {
         fastestFee: satPerByte,
@@ -295,7 +298,8 @@ export class BsvClient {
     if (!Array.isArray(history) || history.length === 0) {
       return [];
     }
-    const newest = history.slice(-20).reverse();
+    // WhatsOnChain returns newest first. Take the head, do not reverse.
+    const newest = history.slice(0, 20);
     const txs: BitcoinTransaction[] = [];
     for (const item of newest) {
       if (!item.tx_hash) continue;

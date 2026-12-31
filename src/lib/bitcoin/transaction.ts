@@ -473,11 +473,123 @@ function createLegacySighash(
   return hash256(concat(...parts));
 }
 
+/** One input of a BIP143 / FORKID sighash preimage. */
+export interface ForkIdSighashInput {
+  /** Previous txid in display (big-endian) hex, as wallets and explorers print it. */
+  txid: string;
+  vout: number;
+  sequence: number;
+  /** Value of the output being spent, in satoshis. Committed by the signature. */
+  value: number;
+  /** Script being executed for this input (P2PKH scriptPubKey), without a length prefix. */
+  scriptCode: Uint8Array;
+}
+
+/** One output of a BIP143 / FORKID sighash preimage. */
+export interface ForkIdSighashOutput {
+  value: number;
+  scriptPubKey: Uint8Array;
+}
+
+export interface ForkIdSighashParams {
+  version: number;
+  locktime: number;
+  inputs: ForkIdSighashInput[];
+  outputs: ForkIdSighashOutput[];
+  inputIndex: number;
+  /**
+   * Full 32-bit sighash type written into the preimage.
+   * BSV SIGHASH_ALL|FORKID with fork id 0 is 0x00000041.
+   */
+  sighashType: number;
+}
+
+/**
+ * BIP143 / Bitcoin Cash replay-protected sighash digest for SIGHASH_ALL.
+ *
+ * Preimage (double-SHA256), per the BCH replay-protected sighash spec and BIP143:
+ *   nVersion | hashPrevouts | hashSequence | outpoint | scriptCode | value |
+ *   nSequence | hashOutputs | nLocktime | sighashType
+ *
+ * Only SIGHASH_ALL (base type 1, no ANYONECANPAY / SINGLE / NONE) is implemented.
+ * The wallet never signs those other types.
+ *
+ * Exported so tests can check published vectors. A wrong preimage must fail
+ * those vectors; matching our own digest is not proof.
+ */
+export function computeForkIdSighash(params: ForkIdSighashParams): Uint8Array {
+  const { version, locktime, inputs, outputs, inputIndex, sighashType } = params;
+
+  if ((sighashType & 0x1f) !== SIGHASH_ALL || (sighashType & 0x80) !== 0) {
+    throw new Error('Only SIGHASH_ALL is supported for FORKID sighash');
+  }
+  if (inputIndex < 0 || inputIndex >= inputs.length) {
+    throw new Error('Sighash input index out of range');
+  }
+
+  const prevouts: Uint8Array[] = [];
+  const sequences: Uint8Array[] = [];
+  for (const input of inputs) {
+    prevouts.push(reverseBytes(hexToBytes(input.txid)));
+    prevouts.push(writeUint32LE(input.vout));
+    sequences.push(writeUint32LE(input.sequence));
+  }
+  const hashPrevouts = hash256(concat(...prevouts));
+  const hashSequence = hash256(concat(...sequences));
+
+  const outputsData: Uint8Array[] = [];
+  for (const output of outputs) {
+    outputsData.push(writeUint64LE(output.value));
+    outputsData.push(writeVarInt(output.scriptPubKey.length));
+    outputsData.push(output.scriptPubKey);
+  }
+  const hashOutputs = hash256(concat(...outputsData));
+
+  const input = inputs[inputIndex];
+  const preimage = concat(
+    writeUint32LE(version),
+    hashPrevouts,
+    hashSequence,
+    reverseBytes(hexToBytes(input.txid)),
+    writeUint32LE(input.vout),
+    writeVarInt(input.scriptCode.length),
+    input.scriptCode,
+    writeUint64LE(input.value),
+    writeUint32LE(input.sequence),
+    hashOutputs,
+    writeUint32LE(locktime),
+    writeUint32LE(sighashType)
+  );
+
+  return hash256(preimage);
+}
+
+/** P2PKH scriptCode for a compressed public key: OP_DUP OP_HASH160 <20> OP_EQUALVERIFY OP_CHECKSIG */
+function p2pkhScriptCode(publicKey: Uint8Array): Uint8Array {
+  return concat(
+    new Uint8Array([OP_DUP, OP_HASH160, 0x14]),
+    hash160(publicKey),
+    new Uint8Array([OP_EQUALVERIFY, OP_CHECKSIG])
+  );
+}
+
+function walletSighashOutputs(
+  outputs: TransactionOutput[],
+  network: BitcoinNetworkConfig
+): ForkIdSighashOutput[] {
+  return outputs.map((output) => {
+    const scriptPubKey = getScriptPubKey(output.address, network);
+    if (!scriptPubKey) throw new Error(`Invalid address: ${output.address}`);
+    return { value: output.value, scriptPubKey };
+  });
+}
+
 /**
  * BIP143-style sighash used by SegWit and by BSV/BCH when FORKID is set.
  * For FORKID, the serialized tx stays legacy (scriptSig, no witness marker),
  * but the digest includes value and uses sighash type 0x41.
  *
+ * Wallet transactions use version 2, locktime 0, and one sequence on every input.
  * Exported for unit tests — incorrect FORKID handling will burn/reject funds.
  */
 export function createBip143Sighash(
@@ -489,59 +601,21 @@ export function createBip143Sighash(
   sighashType: number = SIGHASH_ALL,
   sequence: number = SEQUENCE_BTC_COMPAT
 ): Uint8Array {
-  // 1. hashPrevouts: hash256 of all input outpoints
-  const prevouts: Uint8Array[] = [];
-  for (const input of inputs) {
-    prevouts.push(reverseBytes(hexToBytes(input.txid)));
-    prevouts.push(writeUint32LE(input.vout));
-  }
-  const hashPrevouts = hash256(concat(...prevouts));
-
-  // 2. hashSequence: hash256 of all input sequences
-  const sequences: Uint8Array[] = [];
-  for (let i = 0; i < inputs.length; i++) {
-    sequences.push(writeUint32LE(sequence));
-  }
-  const hashSequence = hash256(concat(...sequences));
-
-  // 3. hashOutputs: hash256 of all outputs
-  const outputsData: Uint8Array[] = [];
-  for (const output of outputs) {
-    outputsData.push(writeUint64LE(output.value));
-    const scriptPubKey = getScriptPubKey(output.address, network);
-    if (!scriptPubKey) throw new Error(`Invalid address: ${output.address}`);
-    outputsData.push(writeVarInt(scriptPubKey.length));
-    outputsData.push(scriptPubKey);
-  }
-  const hashOutputs = hash256(concat(...outputsData));
-
-  // 4. Build preimage
-  const input = inputs[inputIndex];
-  const pubKeyHash = hash160(publicKey);
-
-  // scriptCode for P2PKH / P2WPKH: OP_DUP OP_HASH160 <20-byte-hash> OP_EQUALVERIFY OP_CHECKSIG
-  // Prefixed with its own length byte (0x19 = 25).
-  const scriptCode = concat(
-    new Uint8Array([0x19, OP_DUP, OP_HASH160, 0x14]),
-    pubKeyHash,
-    new Uint8Array([OP_EQUALVERIFY, OP_CHECKSIG])
-  );
-
-  const preimage = concat(
-    writeUint32LE(2), // version
-    hashPrevouts,
-    hashSequence,
-    reverseBytes(hexToBytes(input.txid)), // outpoint
-    writeUint32LE(input.vout),
-    scriptCode, // scriptCode
-    writeUint64LE(input.value), // value — required for FORKID / BIP143
-    writeUint32LE(sequence), // sequence
-    hashOutputs,
-    writeUint32LE(0), // locktime
-    writeUint32LE(sighashType) // sighash type (0x01 SegWit, 0x41 BSV FORKID)
-  );
-
-  return hash256(preimage);
+  const scriptCode = p2pkhScriptCode(publicKey);
+  return computeForkIdSighash({
+    version: 2,
+    locktime: 0,
+    inputs: inputs.map((input) => ({
+      txid: input.txid,
+      vout: input.vout,
+      sequence,
+      value: input.value,
+      scriptCode,
+    })),
+    outputs: walletSighashOutputs(outputs, network),
+    inputIndex,
+    sighashType,
+  });
 }
 
 /**
