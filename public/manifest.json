@@ -3,9 +3,127 @@
   "name": "Vidulum App",
   "version": "1.0.0",
   "description": "Multi-chain browser wallet supporting Cosmos SDK, Bitcoin/UTXO, and EVM networks",
-  "permissions": ["storage", "activeTab", "sidePanel", "contextMenus"],
-  "host_permissions": ["https://*.vidulum.app/*"],
-  "optional_host_permissions": ["<all_urls>"],
+  "permissions": [
+    "storage",
+    "activeTab",
+    "sidePanel",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "https://*.vidulum.app/*",
+    "https://vidulum.app/*",
+    "https://*.walletconnect.org/*",
+    "wss://*.walletconnect.org/*",
+    "https://*.walletconnect.com/*",
+    "wss://*.walletconnect.com/*",
+    "https://relay.walletconnect.com/*",
+    "wss://relay.walletconnect.com/*",
+    "https://relay.walletconnect.org/*",
+    "wss://relay.walletconnect.org/*",
+    "https://*.1rpc.io/*",
+    "https://*.allinbits.com/*",
+    "https://*.arbitrum.io/*",
+    "https://*.archway.io/*",
+    "https://*.avax.network/*",
+    "https://*.base.org/*",
+    "https://*.blast.io/*",
+    "https://blockstream.info/*",
+    "https://*.bnbchain.org/*",
+    "https://*.c29r3.xyz/*",
+    "https://*.ccvalidators.com/*",
+    "https://*.celo.org/*",
+    "https://chainid.network/*",
+    "https://*.cogwheel.zone/*",
+    "https://*.cosmonautstakes.com/*",
+    "https://*.cronos.org/*",
+    "https://*.cros-nest.com/*",
+    "https://*.defibit.io/*",
+    "https://*.drpc.org/*",
+    "https://*.easy2stake.com/*",
+    "https://*.eclipse.xyz/*",
+    "https://*.ecostake.com/*",
+    "https://*.ethpandaops.io/*",
+    "https://*.gateway.fm/*",
+    "https://*.getbze.com/*",
+    "https://raw.githubusercontent.com/*",
+    "https://*.gno.land/*",
+    "https://*.gnosischain.com/*",
+    "https://*.highstakes.ch/*",
+    "https://*.kingnodes.com/*",
+    "https://*.kjnodes.com/*",
+    "https://*.kleomedes.network/*",
+    "https://*.lavenderfive.com/*",
+    "https://*.linea.build/*",
+    "https://litecoinspace.org/*",
+    "https://*.lunaroasis.net/*",
+    "https://*.manta.network/*",
+    "https://*.mantle.xyz/*",
+    "https://mempool.space/*",
+    "https://*.metis.io/*",
+    "https://*.mode.network/*",
+    "https://*.nodeist.net/*",
+    "https://*.nodes.guru/*",
+    "https://*.nodeshub.online/*",
+    "https://*.nodestake.org/*",
+    "https://*.numia.xyz/*",
+    "https://*.onfinality.io/*",
+    "https://*.optimism.io/*",
+    "https://*.osmosis.zone/*",
+    "https://*.polkachu.com/*",
+    "https://*.pops.one/*",
+    "https://*.publicnode.com/*",
+    "https://*.qubelabs.io/*",
+    "https://*.quiknode.pro/*",
+    "https://*.scroll.io/*",
+    "https://*.sei-apis.com/*",
+    "https://*.solana.com/*",
+    "https://*.solva.solutions/*",
+    "https://*.stakeandrelax.net/*",
+    "https://*.stakely.io/*",
+    "https://*.stakewolle.com/*",
+    "https://*.stakin-nodes.com/*",
+    "https://*.stavr.tech/*",
+    "https://*.stingray.plus/*",
+    "https://*.tdrsys.com/*",
+    "https://*.tenderly.co/*",
+    "https://vyrionnet.com/*",
+    "https://zkevm-rpc.com/*",
+    "https://*.zksync.io/*",
+    "https://*.zora.energy/*",
+    "wss://*.allinbits.com/*",
+    "wss://*.archway.io/*",
+    "wss://*.ccvalidators.com/*",
+    "wss://*.cogwheel.zone/*",
+    "wss://*.cosmonautstakes.com/*",
+    "wss://*.cros-nest.com/*",
+    "wss://*.ecostake.com/*",
+    "wss://*.getbze.com/*",
+    "wss://*.highstakes.ch/*",
+    "wss://*.kingnodes.com/*",
+    "wss://*.kleomedes.network/*",
+    "wss://*.lavenderfive.com/*",
+    "wss://*.lunaroasis.net/*",
+    "wss://*.nodeist.net/*",
+    "wss://*.nodes.guru/*",
+    "wss://*.nodeshub.online/*",
+    "wss://*.nodestake.org/*",
+    "wss://*.numia.xyz/*",
+    "wss://*.osmosis.zone/*",
+    "wss://*.polkachu.com/*",
+    "wss://*.pops.one/*",
+    "wss://*.publicnode.com/*",
+    "wss://*.qubelabs.io/*",
+    "wss://*.sei-apis.com/*",
+    "wss://*.solva.solutions/*",
+    "wss://*.stakeandrelax.net/*",
+    "wss://*.stakely.io/*",
+    "wss://*.stakin-nodes.com/*",
+    "wss://*.stavr.tech/*",
+    "wss://*.stingray.plus/*"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -27,19 +145,27 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
-      "js": ["content.js"],
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_start",
       "all_frames": true
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["inpage.js"],
-      "matches": ["<all_urls>"]
+      "resources": [
+        "inpage.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
     }
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://*.walletconnect.org wss://*.walletconnect.org https://*.walletconnect.com wss://*.walletconnect.com https://relay.walletconnect.com wss://relay.walletconnect.com https://relay.walletconnect.org wss://relay.walletconnect.org https://*.vidulum.app https://vidulum.app; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self' data:;"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; connect-src 'self' https://*.walletconnect.org wss://*.walletconnect.org https://*.walletconnect.com wss://*.walletconnect.com https://relay.walletconnect.com wss://relay.walletconnect.com https://relay.walletconnect.org wss://relay.walletconnect.org https://*.vidulum.app https://vidulum.app https://*.1rpc.io https://*.allinbits.com https://arbiscan.io https://*.arbitrum.io https://*.archway.io https://atomscan.com https://*.avax.network https://*.base.org https://*.basescan.org https://basescan.org https://*.blast.io https://blastscan.io https://blockstream.info https://*.bnbchain.org https://bscscan.com https://*.btcz.rocks https://*.c29r3.xyz https://*.ccvalidators.com https://*.celo.org https://celoscan.io https://chainid.network https://cipherscan.app https://*.cogwheel.zone https://*.cosmonautstakes.com https://*.cronos.org https://*.cros-nest.com https://*.defibit.io https://*.drpc.org https://*.easy2stake.com https://*.eclipse.xyz https://eclipsescan.xyz https://*.ecostake.com https://*.etherscan.io https://etherscan.io https://*.ethpandaops.io https://*.fantom.network https://*.gateway.fm https://*.getbze.com https://raw.githubusercontent.com https://*.gno.land https://gnoscan.io https://*.gnosischain.com https://gnosisscan.io https://*.highstakes.ch https://*.kingnodes.com https://*.kjnodes.com https://*.kleomedes.network https://*.lavenderfive.com https://*.linea.build https://lineascan.build https://litecoinspace.org https://*.lunaroasis.net https://*.manta.network https://*.mantle.xyz https://mantlescan.xyz https://mempool.space https://*.metis.io https://*.mintscan.io https://*.mode.network https://*.moonscan.io https://*.nodeist.net https://*.nodes.guru https://*.nodeshub.online https://*.nodestake.org https://*.numia.xyz https://*.oklink.com https://*.onfinality.io https://*.optimism.io https://*.osmosis.zone https://*.polkachu.com https://polygonscan.com https://*.pops.one https://*.publicnode.com https://*.qubelabs.io https://*.quiknode.pro https://ravencoinexplorer.com https://*.runonflux.io https://*.scroll.io https://scrollscan.com https://*.sei-apis.com https://*.solana.com https://solana.fm https://*.solva.solutions https://*.stakeandrelax.net https://*.stakely.io https://*.stakewolle.com https://*.stakin-nodes.com https://*.stavr.tech https://*.stingray.plus https://*.tdrsys.com https://*.tenderly.co https://vyrionnet.com https://zkevm-rpc.com https://*.zksync.io https://*.zora.energy wss://*.allinbits.com wss://*.archway.io wss://*.ccvalidators.com wss://*.cogwheel.zone wss://*.cosmonautstakes.com wss://*.cros-nest.com wss://*.ecostake.com wss://*.getbze.com wss://*.highstakes.ch wss://*.kingnodes.com wss://*.kleomedes.network wss://*.lavenderfive.com wss://*.lunaroasis.net wss://*.nodeist.net wss://*.nodes.guru wss://*.nodeshub.online wss://*.nodestake.org wss://*.numia.xyz wss://*.osmosis.zone wss://*.polkachu.com wss://*.pops.one wss://*.publicnode.com wss://*.qubelabs.io wss://*.sei-apis.com wss://*.solva.solutions wss://*.stakeandrelax.net wss://*.stakely.io wss://*.stakin-nodes.com wss://*.stavr.tech wss://*.stingray.plus; img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; style-src 'self' 'unsafe-inline'; font-src 'self' data:;"
   }
 }
