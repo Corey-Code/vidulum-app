@@ -20,6 +20,7 @@ const UTXO_NETWORKS: Array<{ id: string; symbol: string }> = [
   { id: 'flux-mainnet', symbol: 'FLUX' },
   { id: 'ravencoin-mainnet', symbol: 'RVN' },
   { id: 'noso-mainnet', symbol: 'NOSO' },
+  { id: 'bsv-mainnet', symbol: 'BSV' },
 ];
 
 describe('UTXO native / sat denom alignment', () => {

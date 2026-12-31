@@ -7,6 +7,7 @@
  */
 
 import { networkRegistry, BitcoinNetworkConfig, fetchWithFailover } from '@/lib/networks';
+import { BsvClient, getBsvClient } from './bsv-client';
 
 // UTXO structure
 export interface UTXO {
@@ -240,7 +241,13 @@ export class BitcoinClient {
 // Create singleton instances for each network
 const bitcoinClients: Map<string, BitcoinClient> = new Map();
 
-export function getBitcoinClient(networkId: string = 'bitcoin-mainnet'): BitcoinClient {
+/** Esplora BitcoinClient or BSV WhatsOnChain adapter (same method surface). */
+export type UtxoChainClient = BitcoinClient | BsvClient;
+
+export function getBitcoinClient(networkId: string = 'bitcoin-mainnet'): UtxoChainClient {
+  if (networkId === 'bsv-mainnet') {
+    return getBsvClient();
+  }
   let client = bitcoinClients.get(networkId);
   if (!client) {
     client = new BitcoinClient(networkId);

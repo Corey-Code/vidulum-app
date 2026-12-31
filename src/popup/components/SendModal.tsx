@@ -198,8 +198,12 @@ const SendModal: React.FC<SendModalProps> = ({
     if (isBitcoin && isOpen) {
       const fetchFees = async () => {
         try {
-          // Only fetch from API for Bitcoin mainnet/testnet
-          if (chainId === 'bitcoin-mainnet' || chainId === 'bitcoin-testnet') {
+          // Esplora (BTC/LTC test/main) and BSV WhatsOnChain adapter expose fee estimates.
+          if (
+            chainId === 'bitcoin-mainnet' ||
+            chainId === 'bitcoin-testnet' ||
+            chainId === 'bsv-mainnet'
+          ) {
             const client = getBitcoinClient(chainId);
             const fees = await client.getFeeEstimates();
             const feeAmount = fees.halfHourFee * 140;
@@ -583,8 +587,9 @@ const SendModal: React.FC<SendModalProps> = ({
         // The estimatedFee.amount represents the total fee in satoshis for a baseline transaction
         // of ~140 vbytes (1 SegWit P2WPKH input + 2 P2WPKH outputs + overhead). We divide by 140
         // to derive the sats/vbyte rate, which we then apply to our actual transaction size.
-        const feeRate = estimatedFee ? Math.ceil(parseInt(estimatedFee.amount) / 140) : 10; // sats/vbyte
-        const feeInSats = feeRate * vbytes;
+        // Keep fractional rates (BSV is 0.1 sat/byte). Math.ceil would round that to 1.
+        const feeRate = estimatedFee ? Number(estimatedFee.amount) / 140 : 10; // sats/vbyte
+        const feeInSats = Math.ceil(feeRate * vbytes);
 
         // Show estimated max (actual sweep will send everything minus exact fee)
         const maxSats = Math.max(0, balanceInSats - feeInSats);

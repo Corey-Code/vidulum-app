@@ -59,6 +59,11 @@ export interface BitcoinNetworkConfig extends BaseNetworkConfig {
   rpcUrls?: string[]; // Optional RPC endpoints for direct node access
   apiUrls: string[]; // Esplora (Blockstream/Mempool) bases only; empty if none remain
   addressType: 'p2wpkh' | 'p2sh-p2wpkh' | 'p2pkh' | 'transparent'; // Default address type
+  /**
+   * When true, legacy (non-SegWit) signing uses BIP143-style sighash with
+   * SIGHASH_FORKID (SIGHASH_ALL|FORKID = 0x41). Required for BSV (and BCH).
+   */
+  usesForkIdSighash?: boolean;
   // Chain-specific address configuration
   addressPrefix?: {
     pubKeyHash?: number | number[] | Uint8Array; // P2PKH address version byte/prefix

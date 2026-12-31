@@ -102,6 +102,16 @@ describe('Bitcoin Crypto', () => {
       expect(noso.coinType).toBe(5);
       expect(noso.pubKeyHash).toBe(0x4c); // X addresses
     });
+
+    it('should have Bitcoin SV configuration (P2PKH, coin type 236)', () => {
+      const bsv = UTXO_NETWORKS['bsv-mainnet'];
+      expect(bsv).toBeDefined();
+      expect(bsv.coinType).toBe(236);
+      expect(bsv.pubKeyHash).toBe(0x00);
+      expect(bsv.scriptHash).toBe(0x05);
+      expect(bsv.wif).toBe(0x80);
+      expect('bech32' in bsv).toBe(false);
+    });
   });
 
   describe('getBitcoinDerivationPath', () => {
@@ -174,6 +184,11 @@ describe('Bitcoin Crypto', () => {
     it('should use correct coin type for Dogecoin', () => {
       const path = getUtxoDerivationPath('dogecoin-mainnet', 0, 0, false, 'p2pkh');
       expect(path).toBe("m/44'/3'/0'/0/0");
+    });
+
+    it('should generate BIP44 path for Bitcoin SV coin type 236', () => {
+      const path = getUtxoDerivationPath('bsv-mainnet', 0, 0, false, 'p2pkh');
+      expect(path).toBe("m/44'/236'/0'/0/0");
     });
 
     it('should use change path', () => {
